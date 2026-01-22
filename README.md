@@ -1,60 +1,41 @@
-# ✨ Space Crystals
+# Space Crystals 
 
-**Epic space shooter game with leaderboard, customizable settings, and unique ships!**
+A chill space shooter I made for fun. Shoot stuff, collect crystals, try not to die.
 
-![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)
-![Pygame](https://img.shields.io/badge/Pygame-2.6+-green.svg)
-![License](https://img.shields.io/badge/License-MIT-yellow.svg)
+## What's in it
 
-## ✨ Features
+- 8 different ships you can unlock (some are way better than others lol)
+- Enemies get harder the longer you survive
+- Combo system - more kills = more points
+- Power-ups that actually help
+- A shop to spend your coins
+- Leaderboard to track high scores
+- Settings for volume, difficulty, fullscreen, etc
 
-### Core Gameplay
-- 🚀 **8 Unique Ships** with special abilities and different stats
-- 🔥 **Meteor System** with spectacular fire particles
-- 💥 **Combo System** - Chain kills for bonus points and coins
-- 🌊 **Wave System** - Difficulty increases every 30 seconds
-- ⚡ **4 Power-ups**: Shield, Speed Boost, Rapid Fire, Double Damage
-- 💎 **Collectible Crystals** - Shoot or collect for points
+The whole thing has this pastel/relaxing vibe going on. Not your typical dark space shooter.
 
-### New Features
-- 🏆 **Leaderboard** - View top 10 scores with medals (🥇🥈🥉)
-- ⚙️ **Settings Menu**:
-  - Display mode (Windowed/Fullscreen)
-  - Volume control (0-100%)
-  - Difficulty levels (Easy/Normal/Hard/Extreme)
-- 💰 **Shop System** - Buy ships with earned coins
-- 📊 **Auto-save system** - All progress saved automatically
-- 🎨 **Beautiful pastel graphics** with smooth animations
+## How to play
 
-## 🎯 Controls
+WASD or arrows to move, space to shoot. Pretty standard stuff.
+- Hold space for continuous fire
+- Press P to pause
+- ESC goes back to menu
+- F for fullscreen toggle
 
-- **WASD / Arrow Keys** - Move ship left/right
-- **SPACE** - Shoot (hold for auto-fire)
-- **P** - Pause/Resume game
-- **ESC** - Return to main menu
-- **F** - Toggle fullscreen (in settings)
-- **R** - Restart (when game over)
+## Installation
 
-## 📦 Installation
+You'll need Python (3.8+) and pygame:
 
 ```bash
-# Clone repository
-git clone https://github.com/yourusername/space-crystals.git
-cd space-crystals
+git clone https://github.com/zhirkoalexander-maker/pagame.git
+cd pagame
 
-# Create virtual environment (recommended)
-python -m venv .venv
-source .venv/bin/activate  # macOS/Linux
-# or .venv\Scripts\activate on Windows
-
-# Install pygame
 pip install pygame
-# or
-pip install -r requirements.txt
 
-# Run game
 python test.py
 ```
+
+That's it. Should just work.
 
 ## 🚀 Ships & Abilities
 
@@ -63,90 +44,54 @@ python test.py
 | **Basic** | Free | Normal shooting | 80 | Balanced starter ship |
 | **Rapid Fire** | 100💰 | Fast shooting | 60 | 2x fire rate |
 | **Power Shot** | 200💰 | Triple shot | 70 | 3 bullets at once |
-| **Rainbow** | 300💰 | Rainbow bullets | 80 | Colorful & powerful |
-| **Tank** | 250💰 | High defense | 120 | Maximum HP |
-| **Sniper** | 350💰 | Long range | 50 | Fastest bullets |
-| **Ghost** | 400💰 | Phase shots | 65 | Bullets pass through |
-| **Burst** | 450💰 | 5-shot burst | 60 | Massive spread |
+| *Ships
 
-## 🎮 Game Modes & Difficulty
+Start with the basic ship (it's okay), then buy better ones with coins:
 
-### Difficulty Levels
-- **Easy** 🟢 - 30% less damage from enemies
-- **Normal** 🟡 - Standard balanced gameplay
-- **Hard** 🟠 - 30% more damage from enemies
-- **Extreme** 🔴 - 60% more damage, true challenge!
+- **Rapid Fire** (100 coins) - shoots faster but less health
+- **Power Shot** (200 coins) - triple shot
+- **Rainbow** (300 coins) - colorful bullets, pretty solid
+- **Tank** (250 coins) - tanky boi with 120 HP
+- **Sniper** (350 coins) - super fast bullets, glass cannon
+- **Ghost** (400 coins) - bullets go through enemies
+- **Burst** (450 coins) - 5 bullets at once, kinda OP
 
-### Enemy Types
-- **Crystals** 💎 - Slow moving, 1 HP, worth 15 points
-- **Asteroids** 🪨 - Medium speed, 3 HP, worth 25 points
-- **Meteors** 🔥 - Fast & fiery, 2 HP, worth 40 points
+Each ship feels different, try them all.
 
-## 🏆 Leaderboard System
+## Difficulty settings
 
-Your top 10 games are automatically saved and ranked by score:
-- 🥇 **1st Place** - Gold medal
-- 🥈 **2nd Place** - Silver medal
-- 🥉 **3rd Place** - Bronze medal
-- Tracks: Score, Wave, Max Combo, Coins earned
+Easy mode if you're learning. Normal is balanced. Hard/Extreme for when you want pain.
+Basically just changes how much damage you take from enemies.
 
-## 💾 Save System
+## Saves & Leaderboard
 
-All data automatically saved to `save.json`:
-- Coins and purchases
-- Unlocked ships
-- Current equipped skin
-- High scores
-- Leaderboard history
-- Settings preferences
-- Total game statistics
+Everything saves automatically to save.json. Your top scores, unlocked ships, settings, all that.
 
-## 💡 Tips & Strategies
+Leaderboard shows your best 10 runs with medals for top 3.
 
-1. **Build Combos** - Destroy enemies quickly to maintain combo multiplier
-2. **Manage Health** - Different ships have different HP pools
-3. **Collect Power-ups** - They can turn the tide of battle
-4. **Choose Ship Wisely** - Each ship excels in different situations
-5. **Watch Difficulty** - Start on Easy to learn, then challenge yourself!
+## Tips
 
-## 🛠️ Technical Details
+- Keep your combo going for bonus points
+- Power-ups are clutch, grab them when you can
+- Tank ship is great for beginners
+- Burst ship melts everything but you gotta be accurate
+- On Extreme difficulty... good luck
 
-- **Engine**: Pygame 2.6.1
-- **Language**: Python 3.13
-- **Resolution**: Adaptive (default 1280x720)
-- **Save Format**: JSON
-- **Platform**: Cross-platform (Windows/macOS/Linux)
+## Notes
 
-## 📈 Future Updates
+Made with Pygame. Runs on Windows/Mac/Linux.
 
-- [ ] Sound effects and background music
-- [ ] Boss battles every 10 waves
-- [ ] Achievement system
-- [ ] Online leaderboards
-- [ ] New ship types
-- [ ] Special weapons pickups
-- [ ] Gamepad support
+Works best at 1280x720 but scales to other resolutions. You can go fullscreen if you want.
 
-## 🤝 Contributing
+## TODO (maybe)
 
-Contributions welcome! Feel free to:
-- Report bugs via Issues
-- Suggest features
-- Submit Pull Requests
-- Improve documentation
+Might add sound effects and music later. Boss fights could be cool. Online leaderboard would be sick but that's a lot of work.
 
-## 📄 License
-
-MIT License - see LICENSE file for details
-
-## 👨‍💻 Credits
-
-Developed with ❤️ using Pygame
+If you find bugs or have ideas, open an issue or whatever.
 
 ---
 
-**Have fun and aim for the high score! ✨🚀**
-- High scores
+Have fun!
 - Leaderboard history
 - Settings preferences
 - Total game statistics

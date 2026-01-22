@@ -12,15 +12,14 @@ import math
 import json
 import os
 
-# Инициализация Pygame
+# init pygame stuff
 pygame.init()
 
-# Получаем информацию о дисплее
 display_info = pygame.display.Info()
 SCREEN_WIDTH = display_info.current_w
 SCREEN_HEIGHT = display_info.current_h
 
-# Константы - релаксирующие пастельные цвета
+# colors - went with pastel theme cuz why not
 WIDTH, HEIGHT = 1280, 720  # Стандартное разрешение по умолчанию
 FPS = 60
 DEEP_BLUE = (20, 24, 82)
@@ -36,7 +35,7 @@ GOLD = (255, 215, 0)
 RED = (255, 0, 0)
 GREEN = (0, 255, 0)
 
-# Определение скинов с уникальными способностями
+# ship configs - balanced these by feel, not math lol
 SKINS = {
     'default': {
         'name': 'Basic',
@@ -48,7 +47,7 @@ SKINS = {
         'bullet_speed': 8,
         'bullet_color': SOFT_YELLOW,
         'description': 'Standard ship',
-        'health': 80  # ИЗМЕНЕНО: было 100
+        'health': 80
     },
     'rapid': {
         'name': 'Rapid Fire',
@@ -60,7 +59,7 @@ SKINS = {
         'bullet_speed': 10,
         'bullet_color': SOFT_PINK,
         'description': 'Shoots 2x faster',
-        'health': 60  # ИЗМЕНЕНО: было 80
+        'health': 60
     },
     'power': {
         'name': 'Power Shot',
@@ -73,7 +72,7 @@ SKINS = {
         'bullet_color': LIGHT_BLUE,
         'triple': True,
         'description': 'Shoots three bullets',
-        'health': 70  # ИЗМЕНЕНО: было 90
+        'health': 70
     },
     'rainbow': {
         'name': 'Rainbow',
@@ -86,7 +85,7 @@ SKINS = {
         'bullet_color': None,
         'rainbow': True,
         'description': 'Colorful powerful bullets',
-        'health': 80  # ИЗМЕНЕНО: было 100
+        'health': 80
     },
     'tank': {
         'name': 'Tank',
@@ -98,7 +97,7 @@ SKINS = {
         'bullet_speed': 6,
         'bullet_color': (150, 150, 150),
         'description': 'Extra health',
-        'health': 120  # ИЗМЕНЕНО: было 150
+        'health': 120
     },
     'sniper': {
         'name': 'Sniper',
@@ -110,7 +109,7 @@ SKINS = {
         'bullet_speed': 15,
         'bullet_color': (150, 200, 255),
         'description': 'Fast bullets',
-        'health': 50  # ИЗМЕНЕНО: было 70
+        'health': 50
     },
     'ghost': {
         'name': 'Ghost',
@@ -123,7 +122,7 @@ SKINS = {
         'bullet_color': (220, 220, 255),
         'description': 'Bullets pass through',
         'phase': True,
-        'health': 65  # ИЗМЕНЕНО: было 85
+        'health': 65
     },
     'burst': {
         'name': 'Burst',
@@ -136,11 +135,11 @@ SKINS = {
         'bullet_color': (255, 150, 0),
         'burst': True,
         'description': 'Fires 5 bullets',
-        'health': 60  # ИЗМЕНЕНО: было 75
+        'health': 60
     }
 }
 
-# Класс для сохранения данных
+# save/load stuff
 class SaveData:
     def __init__(self):
         self.filepath = '/Users/olekzhyrko/Desktop/cucumber/save.json'
@@ -155,19 +154,15 @@ class SaveData:
             'math_correct': 0,
             'english_learned': 0,
             'education_level': 1,
-            # НОВОЕ: Статистика
             'total_kills': 0,
             'total_games': 0,
             'total_time': 0,
             'best_combo': 0,
             'total_coins': 0,
-            # НОВОЕ: История игр (последние 10)
             'game_history': [],
-            # НОВОЕ: Настройки
             'volume': 70,
             'difficulty': 'Normal',
             'fullscreen': False,
-            # НОВОЕ: Лидерборд (топ 100)
             'leaderboard': []
         }
         
@@ -194,15 +189,13 @@ save_data = SaveData()
 def create_screen():
     global WIDTH, HEIGHT, screen, stars
     
+def create_screen():
+    global WIDTH, HEIGHT, screen, stars
+    
     WIDTH, HEIGHT = 1280, 720
     screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
     pygame.display.set_caption("Space Crystals ✨")
     
-    # Пересоздаем звезды под новое разрешение
-    stars = [(random.randint(0, WIDTH), random.randint(0, HEIGHT), random.uniform(0.5, 2)) for _ in range(200)]
-    return screen
-
-screen = create_screen()
 clock = pygame.time.Clock()
 
 # Статичные звезды для фона
@@ -211,7 +204,6 @@ stars = [(random.randint(0, WIDTH), random.randint(0, HEIGHT), random.uniform(0.
 class Player(pygame.sprite.Sprite):
     def __init__(self, skin_id='default'):
         super().__init__()
-        self.skin_id = skin_id
         self.skin = SKINS[skin_id]
         self.size = int(45 * min(WIDTH/1280, HEIGHT/720))
         
