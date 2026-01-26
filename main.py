@@ -912,7 +912,11 @@ class MainMenu:
         self.shop_btn = Button(WIDTH//2 - btn_width//2, start_y + spacing, btn_width, btn_height, "🛒 Shop", LIGHT_BLUE, MINT)
         self.stats_btn = Button(WIDTH//2 - btn_width//2, start_y + spacing * 2, btn_width, btn_height, "📊 Stats", MINT, LAVENDER)
         self.help_btn = Button(WIDTH//2 - btn_width//2, start_y + spacing * 3, btn_width, btn_height, "❓ How to Play", SOFT_YELLOW, GOLD)
-        self.quit_btn = Button(WIDTH//2 - btn_width//2, start_y + spacing * 4, btn_width, btn_height, "🚪 Quit", PEACH, SOFT_PINK)
+        # Кнопка Quit только для десктопа - в браузере не нужна
+        if not IS_WEB:
+            self.quit_btn = Button(WIDTH//2 - btn_width//2, start_y + spacing * 4, btn_width, btn_height, "🚪 Quit", PEACH, SOFT_PINK)
+        else:
+            self.quit_btn = None
         
         self.time = 0
         self.show_stats = False
@@ -944,7 +948,7 @@ class MainMenu:
             if self.help_btn.is_clicked(event.pos):
                 self.show_help = True
                 self.help_scroll = 0
-            if self.quit_btn.is_clicked(event.pos):
+            if self.quit_btn and self.quit_btn.is_clicked(event.pos):
                 return 'quit'
         
         # Прокрутка колесиком мыши в статистике
@@ -1024,7 +1028,8 @@ class MainMenu:
         self.shop_btn.draw(screen)
         self.stats_btn.draw(screen)
         self.help_btn.draw(screen)
-        self.quit_btn.draw(screen)
+        if self.quit_btn:
+            self.quit_btn.draw(screen)
         
         # Показываем статистику
         if self.show_stats:
