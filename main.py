@@ -13,12 +13,25 @@ import math
 import json
 import os
 
+# Определяем работаем ли в браузере
+try:
+    from platform import window
+    IS_WEB = True
+except ImportError:
+    IS_WEB = False
+
 # Инициализация Pygame
 pygame.init()
 
 # Константы - релаксирующие пастельные цвета
 WIDTH, HEIGHT = 1280, 720  # Стандартное разрешение по умолчанию
-FPS = 60
+
+# FPS ниже для веба чтобы не зависало
+if IS_WEB:
+    FPS = 30
+else:
+    FPS = 60
+
 DEEP_BLUE = (20, 24, 82)
 SOFT_PURPLE = (147, 112, 219)
 LIGHT_BLUE = (135, 206, 250)
@@ -175,13 +188,6 @@ SKINS = {
     }
 }
 
-# Определяем работаем ли в браузере
-try:
-    from platform import window
-    IS_WEB = True
-except ImportError:
-    IS_WEB = False
-
 # Класс для сохранения данных
 class SaveData:
     def __init__(self):
@@ -255,8 +261,17 @@ class SaveData:
 
 save_data = SaveData()
 
+# Уменьшаем нагрузку для веба
+if IS_WEB:
+    STAR_COUNT = 40
+    PARTICLE_LIMIT_WEB = 50
+    SPRITE_LIMIT_WEB = 200
+else:
+    STAR_COUNT = 120
+    PARTICLE_LIMIT_WEB = 400
+    SPRITE_LIMIT_WEB = 1500
+
 # Глобальные для оптимизаций/кэша
-STAR_COUNT = 120
 GRADIENT_SURFACE = None
 FPS_FONT = pygame.font.Font(None, 24)
 
@@ -2045,18 +2060,24 @@ class Game:
         self.crystals_collected = 0
         self.new_achievements = []
         
-        # Performance caps
-        self.max_bullets = 120
-        self.particle_limit = 400
-        self.sprite_limit = 1500
+        # Performance caps - меньше для веба
+        if IS_WEB:
+            self.max_bullets = 30
+            self.particle_limit = 30
+            self.sprite_limit = 150
+        else:
+            self.max_bullets = 120
+            self.particle_limit = 400
+            self.sprite_limit = 1500
         
         # Игрок с текущим скином
         current_skin = save_data.data['current_skin']
         self.player = Player(current_skin)
         self.all_sprites.add(self.player)
         
-        # УЛУЧШЕНО: Больше облаков
-        for _ in range(10):
+        # Облака - меньше для веба
+        cloud_count = 3 if IS_WEB else 10
+        for _ in range(cloud_count):
             cloud = Cloud()
             self.all_sprites.add(cloud)
             self.clouds.add(cloud)
