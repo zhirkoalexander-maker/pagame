@@ -175,11 +175,16 @@ SKINS = {
     }
 }
 
+# Определяем работаем ли в браузере
+try:
+    from platform import window
+    IS_WEB = True
+except ImportError:
+    IS_WEB = False
+
 # Класс для сохранения данных
 class SaveData:
     def __init__(self):
-        # use relative path to script so it works on other machines
-        self.filepath = os.path.join(os.path.dirname(__file__), 'save.json')
         self.data = self.load()
 
     def load(self):
@@ -202,23 +207,51 @@ class SaveData:
             'player_xp': 0
         }
         
-        if os.path.exists(self.filepath):
+        if IS_WEB:
+            # В браузере используем localStorage
             try:
-                with open(self.filepath, 'r', encoding='utf-8') as f:
-                    loaded_data = json.load(f)
-                    # Обновляем старые сохранения новыми ключами
+                from platform import window
+                saved = window.localStorage.getItem("space_crystals_save")
+                if saved:
+                    loaded_data = json.loads(saved)
                     for key, value in default_data.items():
                         if key not in loaded_data:
                             loaded_data[key] = value
                     return loaded_data
             except:
                 pass
+        else:
+            # Локально используем файл
+            filepath = os.path.join(os.path.dirname(__file__), 'save.json')
+            if os.path.exists(filepath):
+                try:
+                    with open(filepath, 'r', encoding='utf-8') as f:
+                        loaded_data = json.load(f)
+                        for key, value in default_data.items():
+                            if key not in loaded_data:
+                                loaded_data[key] = value
+                        return loaded_data
+                except:
+                    pass
         
         return default_data
 
     def save(self):
-        with open(self.filepath, 'w', encoding='utf-8') as f:
-            json.dump(self.data, f, indent=2)
+        if IS_WEB:
+            # В браузере сохраняем в localStorage
+            try:
+                from platform import window
+                window.localStorage.setItem("space_crystals_save", json.dumps(self.data))
+            except:
+                pass
+        else:
+            # Локально сохраняем в файл
+            filepath = os.path.join(os.path.dirname(__file__), 'save.json')
+            try:
+                with open(filepath, 'w', encoding='utf-8') as f:
+                    json.dump(self.data, f, indent=2)
+            except:
+                pass
 
 save_data = SaveData()
 
