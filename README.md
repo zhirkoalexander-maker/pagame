@@ -1,32 +1,28 @@
 # Space Crystals
 
-космический шутер на pygame
+space shooter made with pygame
 
-## играть
+## play
 
 ```
 pip install pygame
 python test.py
 ```
 
-## управление
+or play in browser: https://zhirkoalexander-maker.github.io/pagame/
 
-- стрелки/wasd - движение
-- пробел - стрелять  
-- p - пауза
-- esc - меню
+## controls
 
-## что есть
+- arrows/wasd - move
+- space - shoot
+- p - pause
+- esc - menu
 
-- 11 кораблей с разными абилками
-- астероиды, метеоры, нло, боссы
-- магазин скинов
-- система волн
-- комбо за убийства
-- достижения
+## features
 
-## веб версия
-
-сайт: https://zhirkoalexander-maker.github.io/pagame/
-
-(если не работает - подожди пару минут, github собирает)
+- 11 ships with different abilities
+- asteroids, meteors, ufos, bosses
+- skin shop
+- wave system
+- combo kills
+- achievements
