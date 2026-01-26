@@ -1,11 +1,30 @@
 {
-  "coins": 88,
+  "coins": 207,
   "owned_skins": [
-    "default"
+    "default",
+    "rapid",
+    "sniper",
+    "ninja"
   ],
-  "current_skin": "default",
-  "high_score": 636,
+  "current_skin": "ninja",
+  "high_score": 4244,
   "math_correct": 0,
   "english_learned": 0,
-  "education_level": 1
+  "education_level": 1,
+  "perf_mode": false,
+  "total_kills": 62,
+  "total_crystals": 58,
+  "max_wave": 5,
+  "max_combo": 19,
+  "games_played": 3,
+  "achievements": [
+    "first_blood",
+    "combo_5",
+    "combo_10",
+    "score_1000",
+    "coins_100",
+    "wave_5"
+  ],
+  "player_level": 1,
+  "player_xp": 0
 }

@@ -131,7 +131,46 @@ SKINS = {
         'bullet_color': (255, 150, 0),
         'burst': True,
         'description': 'Fires 5 bullets',
-        'health': 60  # ИЗМЕНЕНО: было 75
+        'health': 60
+    },
+    'laser': {
+        'name': 'Laser',
+        'color': (0, 255, 100),
+        'inner': (150, 255, 150),
+        'price': 500,
+        'ability': 'Laser beam',
+        'fire_rate': 3,
+        'bullet_speed': 20,
+        'bullet_color': (0, 255, 100),
+        'laser': True,
+        'description': 'Piercing laser',
+        'health': 55
+    },
+    'plasma': {
+        'name': 'Plasma',
+        'color': (255, 0, 255),
+        'inner': (255, 150, 255),
+        'price': 600,
+        'ability': 'Plasma orbs',
+        'fire_rate': 20,
+        'bullet_speed': 6,
+        'bullet_color': (255, 100, 255),
+        'plasma': True,
+        'description': 'Exploding shots',
+        'health': 70
+    },
+    'ninja': {
+        'name': 'Ninja',
+        'color': (30, 30, 30),
+        'inner': (80, 80, 80),
+        'price': 550,
+        'ability': 'Shuriken',
+        'fire_rate': 10,
+        'bullet_speed': 12,
+        'bullet_color': (100, 100, 100),
+        'shuriken': True,
+        'description': 'Bouncing stars',
+        'health': 65
     }
 }
 
@@ -148,10 +187,18 @@ class SaveData:
             'owned_skins': ['default'],
             'current_skin': 'default',
             'high_score': 0,
-            'perf_mode': False,  # reduce particles/spawns when True
+            'perf_mode': False,
             'math_correct': 0,
             'english_learned': 0,
-            'education_level': 1
+            'education_level': 1,
+            'total_kills': 0,
+            'total_crystals': 0,
+            'max_wave': 1,
+            'max_combo': 0,
+            'games_played': 0,
+            'achievements': [],
+            'player_level': 1,
+            'player_xp': 0
         }
         
         if os.path.exists(self.filepath):
@@ -232,21 +279,55 @@ class Player(pygame.sprite.Sprite):
         self.active_powers = {}
 
     def create_image(self):
-        self.image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
+        # Увеличиваем размер для свечения
+        glow_size = self.size + 20
+        self.image = pygame.Surface((glow_size, glow_size), pygame.SRCALPHA)
+        center = glow_size // 2
+        ship_center = center
+        
+        # Свечение корабля
+        for i in range(3):
+            glow_alpha = 30 - i * 10
+            glow_radius = self.size//2 + 10 - i * 3
+            glow_color = (*self.skin['color'][:3], glow_alpha)
+            pygame.draw.circle(self.image, glow_color, (ship_center, ship_center), glow_radius)
         
         # Эффект щита
         if 'shield' in self.active_powers:
-            pygame.draw.circle(self.image, (100, 200, 255, 100), (self.size//2, self.size//2), self.size//2 + 5)
+            for i in range(4):
+                shield_alpha = 80 - i * 20
+                shield_color = (100, 200, 255, shield_alpha)
+                pygame.draw.circle(self.image, shield_color, (ship_center, ship_center), self.size//2 + 8 - i * 2, 2)
         
-        pygame.draw.circle(self.image, self.skin['color'], (self.size//2, self.size//2), self.size//2)
-        pygame.draw.circle(self.image, self.skin['inner'], (self.size//2, self.size//2), self.size//3)
-        pygame.draw.circle(self.image, WHITE, (self.size//2, self.size//2), self.size//6)
+        # Основной корпус
+        pygame.draw.circle(self.image, self.skin['color'], (ship_center, ship_center), self.size//2)
+        
+        # Внутренний градиент
+        for i in range(self.size//3, 0, -2):
+            ratio = i / (self.size//3)
+            r = int(self.skin['inner'][0] + (255 - self.skin['inner'][0]) * (1 - ratio))
+            g = int(self.skin['inner'][1] + (255 - self.skin['inner'][1]) * (1 - ratio))
+            b = int(self.skin['inner'][2] + (255 - self.skin['inner'][2]) * (1 - ratio))
+            pygame.draw.circle(self.image, (r, g, b), (ship_center, ship_center), i)
+        
+        # Яркий центр
+        pygame.draw.circle(self.image, WHITE, (ship_center, ship_center), self.size//6)
+        pygame.draw.circle(self.image, (255, 255, 200), (ship_center - 2, ship_center - 2), self.size//10)
+        
+        # Двигатель (огонь снизу)
+        engine_y = ship_center + self.size//2 - 5
+        flame_colors = [(255, 200, 50), (255, 150, 0), (255, 100, 0)]
+        for i, color in enumerate(flame_colors):
+            flame_height = 8 - i * 2
+            pygame.draw.ellipse(self.image, color, 
+                              (ship_center - 4 + i, engine_y, 8 - i * 2, flame_height))
         
         # Эффект ускорения
         if 'speed' in self.active_powers:
-            for i in range(3):
+            for i in range(5):
                 offset = (i + 1) * 3
-                pygame.draw.circle(self.image, (0, 255, 255, 50), (self.size//2, self.size//2), self.size//2 + offset, 2)
+                alpha = 60 - i * 12
+                pygame.draw.circle(self.image, (0, 255, 255, alpha), (ship_center, ship_center), self.size//2 + offset, 2)
 
     def update(self):
         keys = pygame.key.get_pressed()
@@ -303,9 +384,27 @@ class Player(pygame.sprite.Sprite):
             for angle in angles:
                 bullet = Bullet(self.rect.centerx, self.rect.top, self.skin, angle, self.active_powers)
                 bullets.append(bullet)
+        # Лазерный луч
+        elif self.skin.get('laser'):
+            bullet = LaserBullet(self.rect.centerx, self.rect.top, self.skin, self.active_powers)
+            bullets.append(bullet)
+        # Плазменные шары
+        elif self.skin.get('plasma'):
+            bullet = PlasmaBullet(self.rect.centerx, self.rect.top, self.skin, self.active_powers)
+            bullets.append(bullet)
+        # Сюрикены (отскакивают)
+        elif self.skin.get('shuriken'):
+            bullet = ShurikenBullet(self.rect.centerx, self.rect.top, self.skin, self.active_powers)
+            bullets.append(bullet)
         else:
             bullet = Bullet(self.rect.centerx, self.rect.top, self.skin, 0, self.active_powers)
             bullets.append(bullet)
+        
+        # Multi Shot powerup - добавляет боковые пули
+        if 'multi_shot' in self.active_powers:
+            for angle in [-25, 25]:
+                extra_bullet = Bullet(self.rect.centerx, self.rect.top, self.skin, angle, self.active_powers)
+                bullets.append(extra_bullet)
         
         # Двойной урон от способности
         if 'double_damage' in self.active_powers:
@@ -392,36 +491,241 @@ class Bullet(pygame.sprite.Sprite):
         if self.rect.bottom < 0 or self.rect.left < -10 or self.rect.right > WIDTH + 10:
             self.kill()
 
+class LaserBullet(pygame.sprite.Sprite):
+    """Лазерный луч - длинный и пробивающий"""
+    def __init__(self, x, y, skin, active_powers=None):
+        super().__init__()
+        self.active_powers = active_powers or {}
+        
+        width = 4
+        height = 80  # Длинный лазер
+        
+        self.image = pygame.Surface((width, height), pygame.SRCALPHA)
+        self.skin = skin
+        self.damage = 2  # Больше урона
+        self.color = skin['bullet_color']
+        
+        # Рисуем лазер с градиентом
+        for i in range(height):
+            alpha = 255 - int(i * 1.5)
+            if alpha < 100:
+                alpha = 100
+            color = (*self.color[:3], alpha) if len(self.color) == 3 else self.color
+            pygame.draw.line(self.image, color, (0, i), (width, i))
+        
+        # Яркий центр
+        pygame.draw.line(self.image, WHITE, (width//2, 0), (width//2, height), 2)
+        
+        self.rect = self.image.get_rect()
+        self.rect.centerx = x
+        self.rect.bottom = y
+        
+        self.speed = skin['bullet_speed']
+        self.phase = True  # Пробивает врагов
+        self.vel_x = 0
+        self.vel_y = -self.speed
+
+    def update(self):
+        self.rect.y += self.vel_y
+        if self.rect.bottom < 0:
+            self.kill()
+
+class PlasmaBullet(pygame.sprite.Sprite):
+    """Плазменный шар - медленный но мощный, взрывается"""
+    def __init__(self, x, y, skin, active_powers=None):
+        super().__init__()
+        self.active_powers = active_powers or {}
+        
+        self.size = 20
+        self.image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
+        self.skin = skin
+        self.damage = 3  # Большой урон
+        self.color = skin['bullet_color']
+        
+        # Рисуем плазменный шар
+        pygame.draw.circle(self.image, (255, 0, 255), (self.size//2, self.size//2), self.size//2)
+        pygame.draw.circle(self.image, (255, 150, 255), (self.size//2, self.size//2), self.size//3)
+        pygame.draw.circle(self.image, WHITE, (self.size//2, self.size//2), self.size//6)
+        
+        self.rect = self.image.get_rect()
+        self.rect.centerx = x
+        self.rect.bottom = y
+        
+        self.speed = skin['bullet_speed']
+        self.phase = False
+        self.vel_x = 0
+        self.vel_y = -self.speed
+        self.pulse = 0
+        self.explodes = True  # Взрывается при попадании
+
+    def update(self):
+        self.rect.y += self.vel_y
+        self.pulse += 0.2
+        
+        # Пульсация
+        scale = 1 + math.sin(self.pulse) * 0.1
+        
+        if self.rect.bottom < 0:
+            self.kill()
+
+class ShurikenBullet(pygame.sprite.Sprite):
+    """Сюрикен - отскакивает от стен и вращается"""
+    def __init__(self, x, y, skin, active_powers=None):
+        super().__init__()
+        self.active_powers = active_powers or {}
+        
+        self.size = 24
+        self.skin = skin
+        self.damage = 2
+        self.color = skin.get('bullet_color', (100, 100, 100))
+        
+        # Создаём базовое изображение
+        self.base_image = self._create_shuriken()
+        self.image = self.base_image.copy()
+        
+        self.rect = self.image.get_rect()
+        self.rect.centerx = x
+        self.rect.bottom = y
+        
+        self.speed = skin.get('bullet_speed', 12)
+        self.phase = False
+        self.vel_x = random.choice([-4, 4])
+        self.vel_y = -self.speed
+        self.bounces = 5
+        self.rotation = 0
+    
+    def _create_shuriken(self):
+        """ Создаём красивый сюрикен """
+        surf = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
+        center = self.size // 2
+        
+        # 4 лезвия сюрикена
+        points = []
+        for i in range(8):
+            angle = math.radians(i * 45 - 22.5)
+            if i % 2 == 0:
+                r = center - 1  # Острые концы
+            else:
+                r = center // 2.5  # Внутренние точки
+            px = center + int(r * math.cos(angle))
+            py = center + int(r * math.sin(angle))
+            points.append((px, py))
+        
+        # Тёмный металл
+        pygame.draw.polygon(surf, (60, 60, 70), points)
+        # Блики на лезвиях
+        pygame.draw.polygon(surf, (120, 120, 130), points, 2)
+        
+        # Центр
+        pygame.draw.circle(surf, (40, 40, 50), (center, center), 5)
+        pygame.draw.circle(surf, (80, 80, 90), (center, center), 3)
+        pygame.draw.circle(surf, (150, 150, 160), (center, center), 1)
+        
+        return surf
+
+    def update(self):
+        self.rect.y += self.vel_y
+        self.rect.x += self.vel_x
+        self.rotation += 20
+        
+        # Вращаем изображение
+        self.image = pygame.transform.rotate(self.base_image, self.rotation)
+        old_center = self.rect.center
+        self.rect = self.image.get_rect()
+        self.rect.center = old_center
+        
+        # Отскок от стен
+        if self.rect.left <= 0 and self.bounces > 0:
+            self.vel_x = abs(self.vel_x)
+            self.bounces -= 1
+            self.rect.left = 1
+        elif self.rect.right >= WIDTH and self.bounces > 0:
+            self.vel_x = -abs(self.vel_x)
+            self.bounces -= 1
+            self.rect.right = WIDTH - 1
+        
+        if self.rect.bottom < -50:
+            self.kill()
+
 class Crystal(pygame.sprite.Sprite):
-    """Красивые собираемые кристаллы"""
+    """Красивые светящиеся кристаллы"""
     def __init__(self):
         super().__init__()
         base_size = random.randint(20, 35)
         self.size = int(base_size * min(WIDTH/1280, HEIGHT/720))
-        self.image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
+        self.glow_size = self.size + 20
+        self.image = pygame.Surface((self.glow_size, self.glow_size), pygame.SRCALPHA)
         self.color = random.choice([SOFT_PINK, SOFT_YELLOW, MINT, PEACH, LIGHT_BLUE, LAVENDER])
+        self.rotation = random.uniform(0, 360)
+        self.rotation_speed = random.uniform(-3, 3)
+        self.pulse = random.uniform(0, math.pi * 2)
         
-        # Рисуем кристалл
-        center = self.size // 2
-        points = [
-            (center, 0), (center + 5, center - 5), (self.size, center),
-            (center + 5, center + 5), (center, self.size), (center - 5, center + 5),
-            (0, center), (center - 5, center - 5)
-        ]
-        pygame.draw.polygon(self.image, self.color, points)
-        pygame.draw.polygon(self.image, WHITE, [(center, center-8), (center+3, center), (center, center+8), (center-3, center)])
+        self._draw()
         
         self.rect = self.image.get_rect()
-        self.rect.x = random.randint(0, WIDTH - self.size)
+        self.rect.x = random.randint(0, WIDTH - self.glow_size)
         self.rect.y = random.randint(-150, -40)
-        self.speed = random.uniform(1.5, 2.8) * (HEIGHT/720)  # ИЗМЕНЕНО: Быстрее (было 1.0-2.0)
+        self.speed = random.uniform(1.5, 2.8) * (HEIGHT/720)
         self.float_offset = random.uniform(0, math.pi * 2)
         self.health = 1
+    
+    def _draw(self):
+        self.image.fill((0, 0, 0, 0))
+        center = self.glow_size // 2
+        
+        # Пульсация
+        pulse_scale = 1 + math.sin(self.pulse) * 0.1
+        
+        # Свечение
+        for i in range(4):
+            glow_alpha = 40 - i * 10
+            glow_radius = int((self.size//2 + 10 - i * 3) * pulse_scale)
+            if glow_alpha > 0 and glow_radius > 0:
+                pygame.draw.circle(self.image, (*self.color[:3], glow_alpha), (center, center), glow_radius)
+        
+        # Рисуем кристалл
+        half = int(self.size // 2 * pulse_scale)
+        points = [
+            (center, center - half),
+            (center + half//2, center - half//2),
+            (center + half, center),
+            (center + half//2, center + half//2),
+            (center, center + half),
+            (center - half//2, center + half//2),
+            (center - half, center),
+            (center - half//2, center - half//2)
+        ]
+        
+        # Вращаем точки
+        rotated_points = []
+        rad = math.radians(self.rotation)
+        for px, py in points:
+            dx, dy = px - center, py - center
+            rx = dx * math.cos(rad) - dy * math.sin(rad)
+            ry = dx * math.sin(rad) + dy * math.cos(rad)
+            rotated_points.append((center + rx, center + ry))
+        
+        pygame.draw.polygon(self.image, self.color, rotated_points)
+        pygame.draw.polygon(self.image, WHITE, rotated_points, 2)
+        
+        # Блик в центре
+        inner_size = int(half * 0.4)
+        inner_points = [
+            (center, center - inner_size),
+            (center + inner_size//2, center),
+            (center, center + inner_size),
+            (center - inner_size//2, center)
+        ]
+        pygame.draw.polygon(self.image, WHITE, inner_points)
 
     def update(self):
         self.rect.y += self.speed
         self.float_offset += 0.02
         self.rect.x += math.sin(self.float_offset) * 0.5
+        self.rotation += self.rotation_speed
+        self.pulse += 0.08
+        
+        self._draw()
         
         if self.rect.top > HEIGHT:
             self.kill()
@@ -431,26 +735,54 @@ class Crystal(pygame.sprite.Sprite):
         return self.health <= 0
 
 class Particle(pygame.sprite.Sprite):
-    """Частицы при сборе кристаллов"""
+    """Красивые частицы со свечением"""
     def __init__(self, x, y, color):
         super().__init__()
-        self.size = random.randint(3, 7)
-        self.image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
-        pygame.draw.circle(self.image, color, (self.size//2, self.size//2), self.size//2)
+        self.base_size = random.randint(4, 10)
+        self.size = self.base_size
+        self.color = color
+        self.glow_size = self.size * 3
+        
+        self.image = pygame.Surface((self.glow_size, self.glow_size), pygame.SRCALPHA)
+        self._draw()
+        
         self.rect = self.image.get_rect(center=(x, y))
         angle = random.uniform(0, math.pi * 2)
-        speed = random.uniform(1, 3)
+        speed = random.uniform(2, 5)
         self.vel_x = math.cos(angle) * speed
         self.vel_y = math.sin(angle) * speed
-        self.lifetime = 40
+        self.lifetime = 50
+        self.max_lifetime = 50
+    
+    def _draw(self):
+        self.image.fill((0, 0, 0, 0))
+        center = self.glow_size // 2
+        
+        # Свечение
+        alpha_ratio = self.lifetime / self.max_lifetime
+        for i in range(3):
+            glow_alpha = int(40 * alpha_ratio * (1 - i/3))
+            glow_r = self.size + (3-i) * 3
+            if glow_alpha > 0 and glow_r > 0:
+                pygame.draw.circle(self.image, (*self.color[:3], glow_alpha), (center, center), glow_r)
+        
+        # Ядро
+        core_alpha = int(255 * alpha_ratio)
+        if core_alpha > 0:
+            pygame.draw.circle(self.image, (*self.color[:3], core_alpha), (center, center), max(1, int(self.size)))
 
     def update(self):
         self.rect.x += self.vel_x
         self.rect.y += self.vel_y
-        self.vel_y += 0.1
+        self.vel_y += 0.15
+        self.vel_x *= 0.98
         self.lifetime -= 1
-        if self.lifetime <= 0:
+        self.size = self.base_size * (self.lifetime / self.max_lifetime)
+        
+        if self.lifetime <= 0 or self.size < 1:
             self.kill()
+        else:
+            self._draw()
 
 class Cloud(pygame.sprite.Sprite):
     """Декоративные облака"""
@@ -483,11 +815,14 @@ class Button:
 
     def draw(self, screen):
         mouse_pos = pygame.mouse.get_pos()
-        color = self.hover_color if self.rect.collidepoint(mouse_pos) else self.color
+        is_hovered = self.rect.collidepoint(mouse_pos)
         
+        # Основной прямоугольник
+        color = self.hover_color if is_hovered else self.color
         pygame.draw.rect(screen, color, self.rect, border_radius=10)
-        pygame.draw.rect(screen, WHITE, self.rect, 3, border_radius=10)
+        pygame.draw.rect(screen, WHITE, self.rect, 2, border_radius=10)
         
+        # Текст
         text_surf = self.font.render(self.text, True, WHITE)
         text_rect = text_surf.get_rect(center=self.rect.center)
         screen.blit(text_surf, text_rect)
@@ -509,36 +844,85 @@ def draw_gradient_background():
             pygame.draw.line(screen, (r, g, b), (0, y), (WIDTH, y))
 
 def draw_stars(time_offset=0):
-    # fewer stars + cheaper pulsing
     for x, y, size in stars:
-        pulse = (math.sin(time_offset * 0.015 + x * 0.008) + 1) / 2
-        brightness = int(180 + 50 * pulse)
-        color = (brightness, brightness, 255)
-        pygame.draw.circle(screen, color, (int(x), int(y)), max(1, int(size)))
+        pygame.draw.circle(screen, WHITE, (int(x), int(y)), max(1, int(size)))
 
 class MainMenu:
     def __init__(self):
         scale = min(WIDTH/1280, HEIGHT/720)
         self.font_title = pygame.font.Font(None, int(96 * scale))
         self.font_normal = pygame.font.Font(None, int(48 * scale))
+        self.font_small = pygame.font.Font(None, int(32 * scale))
         
-        btn_width = int(300 * scale)
-        btn_height = int(80 * scale)
+        btn_width = int(280 * scale)
+        btn_height = int(60 * scale)
+        spacing = int(75 * scale)
+        start_y = HEIGHT//2 - int(100 * scale)
         
-        self.play_btn = Button(WIDTH//2 - btn_width//2, HEIGHT//2 - int(50 * scale), btn_width, btn_height, "Play", SOFT_PURPLE, SOFT_PINK)
-        self.shop_btn = Button(WIDTH//2 - btn_width//2, HEIGHT//2 + int(50 * scale), btn_width, btn_height, "Shop", LIGHT_BLUE, MINT)
-        self.quit_btn = Button(WIDTH//2 - btn_width//2, HEIGHT//2 + int(150 * scale), btn_width, btn_height, "Quit", PEACH, SOFT_PINK)
+        self.play_btn = Button(WIDTH//2 - btn_width//2, start_y, btn_width, btn_height, "🎮 Play", SOFT_PURPLE, SOFT_PINK)
+        self.shop_btn = Button(WIDTH//2 - btn_width//2, start_y + spacing, btn_width, btn_height, "🛒 Shop", LIGHT_BLUE, MINT)
+        self.stats_btn = Button(WIDTH//2 - btn_width//2, start_y + spacing * 2, btn_width, btn_height, "📊 Stats", MINT, LAVENDER)
+        self.help_btn = Button(WIDTH//2 - btn_width//2, start_y + spacing * 3, btn_width, btn_height, "❓ How to Play", SOFT_YELLOW, GOLD)
+        self.quit_btn = Button(WIDTH//2 - btn_width//2, start_y + spacing * 4, btn_width, btn_height, "🚪 Quit", PEACH, SOFT_PINK)
         
         self.time = 0
+        self.show_stats = False
+        self.show_help = False
+        
+        # Прокрутка для статистики
+        self.stats_scroll = 0
+        self.stats_max_scroll = 0
+        self.help_scroll = 0
+        self.help_max_scroll = 0
 
     def handle_event(self, event):
         if event.type == pygame.MOUSEBUTTONDOWN:
+            if self.show_stats or self.show_help:
+                # Проверяем клик на кнопку закрытия
+                scale = min(WIDTH/1280, HEIGHT/720)
+                close_btn_rect = pygame.Rect(WIDTH - int(80 * scale), int(20 * scale), int(60 * scale), int(40 * scale))
+                if close_btn_rect.collidepoint(event.pos):
+                    self.show_stats = False
+                    self.show_help = False
+                return None
             if self.play_btn.is_clicked(event.pos):
                 return 'game'
             if self.shop_btn.is_clicked(event.pos):
                 return 'shop'
+            if self.stats_btn.is_clicked(event.pos):
+                self.show_stats = True
+                self.stats_scroll = 0
+            if self.help_btn.is_clicked(event.pos):
+                self.show_help = True
+                self.help_scroll = 0
             if self.quit_btn.is_clicked(event.pos):
                 return 'quit'
+        
+        # Прокрутка колесиком мыши в статистике
+        if event.type == pygame.MOUSEWHEEL and (self.show_stats or self.show_help):
+            if self.show_stats:
+                self.stats_scroll -= event.y * 30
+                self.stats_scroll = max(0, min(self.stats_max_scroll, self.stats_scroll))
+            elif self.show_help:
+                self.help_scroll -= event.y * 30
+                self.help_scroll = max(0, min(self.help_max_scroll, self.help_scroll))
+        
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE:
+                if self.show_stats:
+                    self.show_stats = False
+                elif self.show_help:
+                    self.show_help = False
+            elif self.show_stats:
+                if event.key == pygame.K_UP:
+                    self.stats_scroll = max(0, self.stats_scroll - 30)
+                elif event.key == pygame.K_DOWN:
+                    self.stats_scroll = min(self.stats_max_scroll, self.stats_scroll + 30)
+            elif self.show_help:
+                if event.key == pygame.K_UP:
+                    self.help_scroll = max(0, self.help_scroll - 30)
+                elif event.key == pygame.K_DOWN:
+                    self.help_scroll = min(self.help_max_scroll, self.help_scroll + 30)
         return None
 
     def update(self):
@@ -548,22 +932,368 @@ class MainMenu:
         draw_gradient_background()
         draw_stars(self.time)
         
-        title = self.font_title.render("✨ Space Crystals ✨", True, SOFT_YELLOW)
         scale = min(WIDTH/1280, HEIGHT/720)
-        title_rect = title.get_rect(center=(WIDTH//2, HEIGHT//2 - int(250 * scale)))
+        
+        # Простой заголовок
+        title = self.font_title.render("✨ Space Crystals ✨", True, SOFT_YELLOW)
+        title_rect = title.get_rect(center=(WIDTH//2, HEIGHT//2 - int(280 * scale)))
         screen.blit(title, title_rect)
         
         coins_text = self.font_normal.render(f"💰 {save_data.data['coins']}", True, GOLD)
         screen.blit(coins_text, (int(40 * scale), int(40 * scale)))
         
-        high_score_text = f"High Score: {save_data.data['high_score']}"
+        high_score_text = f"🏆 High Score: {save_data.data['high_score']}"
         high_score = self.font_normal.render(high_score_text, True, LAVENDER)
         high_score_rect = high_score.get_rect()
         screen.blit(high_score, (WIDTH - high_score_rect.width - int(40 * scale), int(40 * scale)))
         
+        # Уровень игрока
+        level = save_data.data.get('player_level', 1)
+        xp = save_data.data.get('player_xp', 0)
+        xp_needed = level * 100
+        
+        level_text = self.font_small.render(f"⭐ Level {level}", True, MINT)
+        level_rect = level_text.get_rect()
+        screen.blit(level_text, (WIDTH - level_rect.width - int(40 * scale), int(90 * scale)))
+        
+        # XP бар
+        xp_bar_width = int(150 * scale)
+        xp_bar_height = int(12 * scale)
+        xp_bar_x = WIDTH - xp_bar_width - int(40 * scale)
+        xp_bar_y = int(120 * scale)
+        
+        pygame.draw.rect(screen, (40, 40, 60), (xp_bar_x, xp_bar_y, xp_bar_width, xp_bar_height), border_radius=6)
+        xp_fill = int(xp_bar_width * (xp / xp_needed))
+        if xp_fill > 0:
+            pygame.draw.rect(screen, MINT, (xp_bar_x, xp_bar_y, xp_fill, xp_bar_height), border_radius=6)
+        pygame.draw.rect(screen, WHITE, (xp_bar_x, xp_bar_y, xp_bar_width, xp_bar_height), 1, border_radius=6)
+        
+        xp_text = self.font_small.render(f"{xp}/{xp_needed} XP", True, WHITE)
+        xp_text_rect = xp_text.get_rect(center=(xp_bar_x + xp_bar_width//2, xp_bar_y + xp_bar_height//2))
+        
         self.play_btn.draw(screen)
         self.shop_btn.draw(screen)
+        self.stats_btn.draw(screen)
+        self.help_btn.draw(screen)
         self.quit_btn.draw(screen)
+        
+        # Показываем статистику
+        if self.show_stats:
+            self.draw_stats_overlay()
+        
+        # Показываем инструкцию
+        if self.show_help:
+            self.draw_help_overlay()
+    
+    def draw_stats_overlay(self):
+        scale = min(WIDTH/1280, HEIGHT/720)
+        
+        # Затемнение
+        overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 220))
+        screen.blit(overlay, (0, 0))
+        
+        # Заголовок (фиксированный)
+        header_height = int(80 * scale)
+        header_bg = pygame.Surface((WIDTH, header_height), pygame.SRCALPHA)
+        header_bg.fill((20, 20, 40, 250))
+        screen.blit(header_bg, (0, 0))
+        
+        title = self.font_title.render("📊 Statistics & Achievements", True, SOFT_YELLOW)
+        title_rect = title.get_rect(center=(WIDTH//2, int(45 * scale)))
+        screen.blit(title, title_rect)
+        
+        # Кнопка закрытия
+        close_btn_rect = pygame.Rect(WIDTH - int(80 * scale), int(20 * scale), int(60 * scale), int(40 * scale))
+        pygame.draw.rect(screen, SOFT_PINK, close_btn_rect, border_radius=8)
+        pygame.draw.rect(screen, WHITE, close_btn_rect, 2, border_radius=8)
+        close_text = self.font_small.render("✕", True, WHITE)
+        close_rect = close_text.get_rect(center=close_btn_rect.center)
+        screen.blit(close_text, close_rect)
+        
+        # Область прокрутки
+        scroll_area_top = header_height
+        scroll_area_height = HEIGHT - header_height - int(60 * scale)
+        
+        # Создаём поверхность для прокручиваемого контента
+        content_height = int(900 * scale)  # Высота всего контента
+        self.stats_max_scroll = max(0, content_height - scroll_area_height)
+        
+        # Отсечение области прокрутки
+        clip_rect = pygame.Rect(0, scroll_area_top, WIDTH, scroll_area_height)
+        screen.set_clip(clip_rect)
+        
+        # Начальная Y позиция с учётом прокрутки
+        base_y = scroll_area_top + int(30 * scale) - self.stats_scroll
+        
+        # === СТАТИСТИКА ===
+        section_title = self.font_normal.render("📈 Game Statistics", True, MINT)
+        section_rect = section_title.get_rect(center=(WIDTH//2, base_y))
+        screen.blit(section_title, section_rect)
+        base_y += int(50 * scale)
+        
+        stats = [
+            ("🎮 Games Played", save_data.data.get('games_played', 0)),
+            ("⭐ High Score", save_data.data.get('high_score', 0)),
+            ("💰 Total Coins", save_data.data.get('coins', 0)),
+            ("💀 Total Kills", save_data.data.get('total_kills', 0)),
+            ("💎 Crystals Collected", save_data.data.get('total_crystals', 0)),
+            ("🌊 Max Wave", save_data.data.get('max_wave', 1)),
+            ("🔥 Best Combo", f"{save_data.data.get('max_combo', 0)}x"),
+            ("🎨 Skins Owned", f"{len(save_data.data.get('owned_skins', ['default']))}/{len(SKINS)}"),
+        ]
+        
+        # Рисуем статистику в 2 колонки
+        col_width = int(350 * scale)
+        start_x = WIDTH//2 - col_width
+        
+        for i, (label, value) in enumerate(stats):
+            col = i % 2
+            row = i // 2
+            x = start_x + col * col_width
+            y = base_y + row * int(45 * scale)
+            
+            # Фон для статистики
+            stat_bg = pygame.Rect(x - 10, y - 5, col_width - 20, int(38 * scale))
+            pygame.draw.rect(screen, (40, 40, 60, 180), stat_bg, border_radius=8)
+            
+            stat_text = self.font_normal.render(f"{label}: {value}", True, WHITE)
+            screen.blit(stat_text, (x, y))
+        
+        base_y += int(200 * scale)
+        
+        # === ДОСТИЖЕНИЯ ===
+        achievements = save_data.data.get('achievements', [])
+        ach_section = self.font_normal.render(f"🏆 Achievements ({len(achievements)}/{len(ACHIEVEMENTS)})", True, GOLD)
+        ach_rect = ach_section.get_rect(center=(WIDTH//2, base_y))
+        screen.blit(ach_section, ach_rect)
+        base_y += int(50 * scale)
+        
+        # Сетка достижений
+        item_width = int(280 * scale)
+        item_height = int(70 * scale)
+        cols = max(2, min(3, (WIDTH - 40) // item_width))
+        grid_width = cols * item_width
+        start_x = (WIDTH - grid_width) // 2
+        
+        for i, (ach_id, ach) in enumerate(ACHIEVEMENTS.items()):
+            col = i % cols
+            row = i // cols
+            
+            x = start_x + col * item_width + int(10 * scale)
+            y = base_y + row * item_height
+            
+            is_unlocked = ach_id in achievements
+            
+            # Карточка достижения
+            card_rect = pygame.Rect(x, y, item_width - int(20 * scale), item_height - int(10 * scale))
+            
+            if is_unlocked:
+                pygame.draw.rect(screen, (50, 50, 30), card_rect, border_radius=10)
+                pygame.draw.rect(screen, GOLD, card_rect, 2, border_radius=10)
+                name_color = GOLD
+                desc_color = SOFT_YELLOW
+            else:
+                pygame.draw.rect(screen, (30, 30, 40), card_rect, border_radius=10)
+                pygame.draw.rect(screen, (60, 60, 70), card_rect, 1, border_radius=10)
+                name_color = (100, 100, 100)
+                desc_color = (70, 70, 70)
+            
+            # Иконка
+            icon_text = self.font_normal.render(ach['icon'], True, name_color)
+            screen.blit(icon_text, (x + int(10 * scale), y + int(12 * scale)))
+            
+            # Название
+            name_text = self.font_small.render(ach['name'], True, name_color)
+            screen.blit(name_text, (x + int(50 * scale), y + int(8 * scale)))
+            
+            # Описание
+            desc_text = self.font_small.render(ach['desc'], True, desc_color)
+            screen.blit(desc_text, (x + int(50 * scale), y + int(35 * scale)))
+        
+        # Снимаем отсечение
+        screen.set_clip(None)
+        
+        # Индикатор прокрутки (справа)
+        if self.stats_max_scroll > 0:
+            scrollbar_height = int(scroll_area_height * 0.8)
+            scrollbar_x = WIDTH - int(25 * scale)
+            scrollbar_y = scroll_area_top + int(scroll_area_height * 0.1)
+            
+            # Фон полосы
+            pygame.draw.rect(screen, (50, 50, 60), 
+                           (scrollbar_x, scrollbar_y, int(10 * scale), scrollbar_height), 
+                           border_radius=5)
+            
+            # Ползунок
+            if self.stats_max_scroll > 0:
+                slider_height = max(int(30 * scale), int(scrollbar_height * scroll_area_height / content_height))
+                slider_pos = int((scrollbar_height - slider_height) * self.stats_scroll / self.stats_max_scroll)
+                pygame.draw.rect(screen, LIGHT_BLUE, 
+                               (scrollbar_x, scrollbar_y + slider_pos, int(10 * scale), slider_height), 
+                               border_radius=5)
+        
+        # Нижняя панель с подсказками (фиксированная)
+        footer_height = int(50 * scale)
+        footer_bg = pygame.Surface((WIDTH, footer_height), pygame.SRCALPHA)
+        footer_bg.fill((20, 20, 40, 250))
+        screen.blit(footer_bg, (0, HEIGHT - footer_height))
+        
+        hint = self.font_small.render("🖱️ Scroll with mouse wheel • ⬆⬇ Arrow keys • ESC to close", True, LAVENDER)
+        hint_rect = hint.get_rect(center=(WIDTH//2, HEIGHT - int(25 * scale)))
+        screen.blit(hint, hint_rect)
+
+    def draw_help_overlay(self):
+        scale = min(WIDTH/1280, HEIGHT/720)
+        
+        # Затемнение
+        overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 230))
+        screen.blit(overlay, (0, 0))
+        
+        # Инструкции - собираем весь контент
+        sections = [
+            ("🎮 CONTROLS", [
+                "← → or A D - Move left/right",
+                "SPACE - Hold to shoot",
+                "P - Pause game",
+                "ESC - Return to menu",
+            ]),
+            ("🎯 GAMEPLAY", [
+                "💎 Collect crystals for points and coins",
+                "🪨 Destroy asteroids and meteors",
+                "🛸 UFOs shoot at you - dodge their bullets!",
+                "🛢️ Shoot barrels for chain explosions",
+                "⭐ Collect power-ups for abilities",
+                "❤️ Collect health packs to heal",
+                "💣 Mega bombs destroy all enemies!",
+                "💰 Coins let you buy new ships",
+            ]),
+            ("⚡ POWER-UPS", [
+                "🛡️ Shield - Invincibility",
+                "🔥 Rapid Fire - Shoot faster",
+                "💥 Double Damage - x2 damage",
+                "⚡ Speed Boost - Move faster",
+                "🧲 Magnet - Attract items",
+                "⏱️ Time Slow - Slow down enemies",
+                "🎯 Multi Shot - Extra side bullets",
+            ]),
+            ("🚀 SHIPS", [
+                "Basic - Standard ship (80 HP)",
+                "Rapid - Shoots 2x faster (60 HP)",
+                "Power - Triple shot (70 HP)",
+                "Rainbow - Colorful bullets (80 HP)",
+                "Tank - More health (120 HP)",
+                "Sniper - Fast bullets (50 HP)",
+                "Ghost - Bullets pass through (65 HP)",
+                "Burst - 5 bullets at once (60 HP)",
+                "Laser - Piercing laser beam (55 HP)",
+                "Plasma - Exploding shots (70 HP)",
+                "Ninja - Bouncing shurikens (60 HP)",
+            ]),
+            ("⚠️ ENEMIES", [
+                "🪨 Asteroids - Basic enemy, 3 HP",
+                "☄️ Meteors - Fast & fiery, 2 HP, more damage",
+                "🛸 UFOs - Shoot at you! 4 HP, drops coins",
+                "👾 Bosses - Appear every 5 waves",
+            ]),
+            ("💡 TIPS", [
+                "🔥 Build combos for bonus points!",
+                "⚠️ Meteors deal more damage than asteroids",
+                "🌊 Waves get harder every 30 seconds",
+                "🏆 Complete achievements for glory!",
+                "🛢️ Use barrels to clear groups of enemies",
+                "⏱️ Time Slow also slows enemy bullets",
+                "💰 UFOs drop lots of coins when destroyed",
+            ]),
+        ]
+        
+        # Считаем общую высоту контента
+        content_height = int(20 * scale)  # Начальный отступ
+        for section_title, items in sections:
+            content_height += int(45 * scale)  # Заголовок секции
+            content_height += len(items) * int(30 * scale)  # Пункты
+            content_height += int(20 * scale)  # Отступ после секции
+        
+        # Область просмотра
+        header_height = int(80 * scale)
+        footer_height = int(60 * scale)
+        view_height = HEIGHT - header_height - footer_height
+        
+        # Максимальная прокрутка
+        self.help_max_scroll = max(0, content_height - view_height + int(40 * scale))
+        
+        # Создаем поверхность для контента
+        content_surface = pygame.Surface((WIDTH, content_height), pygame.SRCALPHA)
+        
+        # Рисуем контент на поверхности
+        y = int(20 * scale)
+        
+        for section_title, items in sections:
+            # Заголовок секции
+            section_text = self.font_normal.render(section_title, True, GOLD)
+            content_surface.blit(section_text, (int(60 * scale), y))
+            y += int(45 * scale)
+            
+            # Пункты
+            for item in items:
+                item_text = self.font_small.render(item, True, WHITE)
+                content_surface.blit(item_text, (int(80 * scale), y))
+                y += int(30 * scale)
+            
+            y += int(20 * scale)
+        
+        # Область отсечения для контента
+        clip_rect = pygame.Rect(0, header_height, WIDTH, view_height)
+        screen.set_clip(clip_rect)
+        
+        # Отрисовываем контент с учетом прокрутки
+        screen.blit(content_surface, (0, header_height - self.help_scroll))
+        
+        # Снимаем отсечение
+        screen.set_clip(None)
+        
+        # Заголовок (поверх контента)
+        header_bg = pygame.Surface((WIDTH, header_height), pygame.SRCALPHA)
+        header_bg.fill((20, 20, 40, 250))
+        screen.blit(header_bg, (0, 0))
+        
+        title = self.font_title.render("❓ How to Play", True, SOFT_YELLOW)
+        title_rect = title.get_rect(center=(WIDTH//2, int(45 * scale)))
+        screen.blit(title, title_rect)
+        
+        # Кнопка закрытия
+        close_btn_rect = pygame.Rect(WIDTH - int(80 * scale), int(20 * scale), int(60 * scale), int(40 * scale))
+        pygame.draw.rect(screen, SOFT_PINK, close_btn_rect, border_radius=8)
+        pygame.draw.rect(screen, WHITE, close_btn_rect, 2, border_radius=8)
+        close_text = self.font_small.render("✕", True, WHITE)
+        close_rect = close_text.get_rect(center=close_btn_rect.center)
+        screen.blit(close_text, close_rect)
+        
+        # Подсказка и индикатор прокрутки внизу
+        footer_bg = pygame.Surface((WIDTH, footer_height), pygame.SRCALPHA)
+        footer_bg.fill((20, 20, 40, 250))
+        screen.blit(footer_bg, (0, HEIGHT - footer_height))
+        
+        hint = self.font_small.render("Scroll with mouse wheel • Click ✕ or ESC to close", True, LAVENDER)
+        hint_rect = hint.get_rect(center=(WIDTH//2, HEIGHT - int(35 * scale)))
+        screen.blit(hint, hint_rect)
+        
+        # Индикатор прокрутки
+        if self.help_max_scroll > 0:
+            scroll_bar_height = int(view_height * 0.8)
+            scroll_bar_width = int(8 * scale)
+            scroll_bar_x = WIDTH - int(30 * scale)
+            scroll_bar_y = header_height + int(view_height * 0.1)
+            
+            # Фон полосы
+            pygame.draw.rect(screen, (50, 50, 50), (scroll_bar_x, scroll_bar_y, scroll_bar_width, scroll_bar_height), border_radius=4)
+            
+            # Ползунок
+            scroll_ratio = self.help_scroll / self.help_max_scroll if self.help_max_scroll > 0 else 0
+            slider_height = max(int(30 * scale), int(scroll_bar_height * (view_height / content_height)))
+            slider_y = scroll_bar_y + int((scroll_bar_height - slider_height) * scroll_ratio)
+            pygame.draw.rect(screen, LIGHT_BLUE, (scroll_bar_x, slider_y, scroll_bar_width, slider_height), border_radius=4)
 
 class Settings:
     def __init__(self):
@@ -942,6 +1672,9 @@ class PowerStar(pygame.sprite.Sprite):
         'rapid_fire': {'name': 'Rapid Fire', 'color': (255, 100, 0), 'icon': '🔥', 'duration': 480},
         'shield': {'name': 'Shield', 'color': (100, 200, 255), 'icon': '🛡️', 'duration': 300},
         'double_damage': {'name': 'Double Damage', 'color': (255, 0, 100), 'icon': '💥', 'duration': 420},
+        'magnet': {'name': 'Magnet', 'color': (255, 215, 0), 'icon': '🧲', 'duration': 400},
+        'time_slow': {'name': 'Time Slow', 'color': (200, 100, 255), 'icon': '⏱️', 'duration': 300},
+        'multi_shot': {'name': 'Multi Shot', 'color': (100, 255, 100), 'icon': '🎯', 'duration': 350},
     }
     
     def __init__(self):
@@ -993,6 +1726,268 @@ class PowerStar(pygame.sprite.Sprite):
         if self.rect.top > HEIGHT:
             self.kill()
 
+class HealthPickup(pygame.sprite.Sprite):
+    """Восстановление здоровья"""
+    def __init__(self):
+        super().__init__()
+        self.size = int(25 * min(WIDTH/1280, HEIGHT/720))
+        self.image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
+        
+        # Рисуем сердечко/крест
+        pygame.draw.rect(self.image, RED, (self.size//3, 2, self.size//3, self.size-4), border_radius=2)
+        pygame.draw.rect(self.image, RED, (2, self.size//3, self.size-4, self.size//3), border_radius=2)
+        pygame.draw.rect(self.image, WHITE, (self.size//3+2, 4, self.size//3-4, self.size-8), border_radius=1)
+        pygame.draw.rect(self.image, WHITE, (4, self.size//3+2, self.size-8, self.size//3-4), border_radius=1)
+        
+        self.rect = self.image.get_rect()
+        self.rect.x = random.randint(0, WIDTH - self.size)
+        self.rect.y = random.randint(-150, -40)
+        self.speed = random.uniform(1.2, 2.0) * (HEIGHT/720)
+        self.heal_amount = 25
+        self.float_offset = random.uniform(0, math.pi * 2)
+
+    def update(self):
+        self.rect.y += self.speed
+        self.float_offset += 0.05
+        self.rect.x += math.sin(self.float_offset) * 1.5
+        
+        if self.rect.top > HEIGHT:
+            self.kill()
+
+class MegaBomb(pygame.sprite.Sprite):
+    """Мега бомба - уничтожает всё на экране"""
+    def __init__(self):
+        super().__init__()
+        self.size = int(35 * min(WIDTH/1280, HEIGHT/720))
+        self.image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
+        
+        # Рисуем бомбу
+        pygame.draw.circle(self.image, (50, 50, 50), (self.size//2, self.size//2), self.size//2)
+        pygame.draw.circle(self.image, (100, 100, 100), (self.size//2, self.size//2), self.size//3)
+        # Искра
+        pygame.draw.circle(self.image, (255, 200, 0), (self.size//2 - 5, self.size//4), 4)
+        pygame.draw.line(self.image, (255, 150, 0), (self.size//2 - 5, 0), (self.size//2 - 5, self.size//4), 2)
+        
+        self.rect = self.image.get_rect()
+        self.rect.x = random.randint(0, WIDTH - self.size)
+        self.rect.y = random.randint(-150, -40)
+        self.speed = random.uniform(1.0, 1.8) * (HEIGHT/720)
+        self.pulse = 0
+
+    def update(self):
+        self.rect.y += self.speed
+        self.pulse += 0.15
+        
+        # Эффект пульсации
+        pulse_offset = math.sin(self.pulse) * 2
+        
+        if self.rect.top > HEIGHT:
+            self.kill()
+
+class CoinPickup(pygame.sprite.Sprite):
+    """Монетка - дополнительные монеты"""
+    def __init__(self, value=5):
+        super().__init__()
+        self.size = int(20 * min(WIDTH/1280, HEIGHT/720))
+        self.image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
+        self.value = value
+        
+        # Рисуем монету
+        pygame.draw.circle(self.image, GOLD, (self.size//2, self.size//2), self.size//2)
+        pygame.draw.circle(self.image, (255, 235, 100), (self.size//2, self.size//2), self.size//3)
+        pygame.draw.circle(self.image, GOLD, (self.size//2, self.size//2), self.size//4, 2)
+        
+        self.rect = self.image.get_rect()
+        self.rect.x = random.randint(0, WIDTH - self.size)
+        self.rect.y = random.randint(-150, -40)
+        self.speed = random.uniform(1.5, 2.5) * (HEIGHT/720)
+        self.rotation = 0
+
+    def update(self):
+        self.rect.y += self.speed
+        self.rotation += 5
+        
+        if self.rect.top > HEIGHT:
+            self.kill()
+
+class UFO(pygame.sprite.Sprite):
+    """НЛО - стреляет по игроку"""
+    def __init__(self):
+        super().__init__()
+        self.size = int(50 * min(WIDTH/1280, HEIGHT/720))
+        self.image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
+        
+        # Рисуем НЛО
+        # Корпус
+        pygame.draw.ellipse(self.image, (100, 100, 150), (0, self.size//3, self.size, self.size//2))
+        pygame.draw.ellipse(self.image, (150, 150, 200), (self.size//4, self.size//4, self.size//2, self.size//3))
+        # Окна
+        for i in range(3):
+            x = self.size//4 + i * (self.size//4)
+            pygame.draw.circle(self.image, (0, 255, 255), (x, self.size//2), 4)
+        
+        self.rect = self.image.get_rect()
+        self.rect.x = random.randint(0, WIDTH - self.size)
+        self.rect.y = random.randint(-150, -40)
+        self.speed_y = random.uniform(0.8, 1.5) * (HEIGHT/720)
+        self.speed_x = random.uniform(-1, 1) * (WIDTH/1280)
+        self.health = 4
+        self.shoot_timer = 0
+        self.shoot_cooldown = random.randint(90, 150)
+        self.direction = random.choice([-1, 1])
+
+    def update(self):
+        self.rect.y += self.speed_y
+        self.rect.x += self.speed_x * self.direction
+        
+        # Отскок от стен
+        if self.rect.left < 0 or self.rect.right > WIDTH:
+            self.direction *= -1
+        
+        self.shoot_timer += 1
+        
+        if self.rect.top > HEIGHT:
+            self.kill()
+
+    def can_shoot(self):
+        if self.shoot_timer >= self.shoot_cooldown:
+            self.shoot_timer = 0
+            return True
+        return False
+    
+    def hit(self, damage=1):
+        self.health -= damage
+        return self.health <= 0
+
+class EnemyBullet(pygame.sprite.Sprite):
+    """Пуля врага"""
+    def __init__(self, x, y, target_x, target_y):
+        super().__init__()
+        self.size = 8
+        self.image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
+        pygame.draw.circle(self.image, (255, 50, 50), (self.size//2, self.size//2), self.size//2)
+        pygame.draw.circle(self.image, (255, 150, 150), (self.size//2, self.size//2), self.size//4)
+        
+        self.rect = self.image.get_rect(center=(x, y))
+        
+        # Направление к цели
+        dx = target_x - x
+        dy = target_y - y
+        dist = max(1, math.sqrt(dx*dx + dy*dy))
+        self.vel_x = (dx / dist) * 4
+        self.vel_y = (dy / dist) * 4
+        self.damage = 15
+
+    def update(self):
+        self.rect.x += self.vel_x
+        self.rect.y += self.vel_y
+        
+        if self.rect.top > HEIGHT or self.rect.bottom < 0 or self.rect.left > WIDTH or self.rect.right < 0:
+            self.kill()
+
+class ExplosiveBarrel(pygame.sprite.Sprite):
+    """Взрывная бочка - взрывается при попадании"""
+    def __init__(self):
+        super().__init__()
+        self.size = int(30 * min(WIDTH/1280, HEIGHT/720))
+        self.image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
+        
+        # Рисуем бочку
+        pygame.draw.rect(self.image, (150, 80, 0), (self.size//4, 0, self.size//2, self.size))
+        pygame.draw.rect(self.image, (200, 100, 0), (self.size//4 + 2, 2, self.size//2 - 4, self.size - 4))
+        # Знак опасности
+        pygame.draw.polygon(self.image, (255, 200, 0), [
+            (self.size//2, self.size//4),
+            (self.size//4 + 5, self.size * 3//4),
+            (self.size * 3//4 - 5, self.size * 3//4)
+        ])
+        pygame.draw.polygon(self.image, (255, 0, 0), [
+            (self.size//2, self.size//4 + 5),
+            (self.size//4 + 10, self.size * 3//4 - 5),
+            (self.size * 3//4 - 10, self.size * 3//4 - 5)
+        ], 2)
+        
+        self.rect = self.image.get_rect()
+        self.rect.x = random.randint(0, WIDTH - self.size)
+        self.rect.y = random.randint(-150, -40)
+        self.speed = random.uniform(1.0, 1.8) * (HEIGHT/720)
+        self.explosion_radius = 100
+
+    def update(self):
+        self.rect.y += self.speed
+        
+        if self.rect.top > HEIGHT:
+            self.kill()
+
+# Достижения
+ACHIEVEMENTS = {
+    'first_blood': {'name': 'First Blood', 'desc': 'Kill first enemy', 'icon': '🎯'},
+    'combo_5': {'name': 'Combo Master', 'desc': 'Reach 5x combo', 'icon': '🔥'},
+    'combo_10': {'name': 'Combo King', 'desc': 'Reach 10x combo', 'icon': '👑'},
+    'combo_20': {'name': 'Combo God', 'desc': 'Reach 20x combo', 'icon': '⚡'},
+    'wave_5': {'name': 'Survivor', 'desc': 'Reach wave 5', 'icon': '🛡️'},
+    'wave_10': {'name': 'Warrior', 'desc': 'Reach wave 10', 'icon': '⚔️'},
+    'coins_100': {'name': 'Rich', 'desc': 'Earn 100 coins', 'icon': '💰'},
+    'coins_500': {'name': 'Wealthy', 'desc': 'Earn 500 coins', 'icon': '💎'},
+    'score_1000': {'name': 'Scorer', 'desc': 'Score 1000 points', 'icon': '⭐'},
+    'score_5000': {'name': 'Pro Scorer', 'desc': 'Score 5000 points', 'icon': '🌟'},
+    'crystals_50': {'name': 'Collector', 'desc': 'Collect 50 crystals', 'icon': '💠'},
+    'kills_100': {'name': 'Hunter', 'desc': 'Kill 100 enemies', 'icon': '🏹'},
+}
+
+class Boss(pygame.sprite.Sprite):
+    """Босс — появляется каждые 5 волн"""
+    def __init__(self, wave):
+        super().__init__()
+        base_size = 80 + wave * 5
+        self.size = int(base_size * min(WIDTH/1280, HEIGHT/720))
+        self.image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
+        
+        # Рисуем босса
+        pygame.draw.circle(self.image, (80, 0, 80), (self.size//2, self.size//2), self.size//2)
+        pygame.draw.circle(self.image, (150, 0, 150), (self.size//2, self.size//2), self.size//3)
+        pygame.draw.circle(self.image, (255, 100, 255), (self.size//2, self.size//2), self.size//6)
+        # Шипы
+        for i in range(8):
+            angle = math.radians(i * 45)
+            x1 = self.size//2 + int(self.size//2 * 0.7 * math.cos(angle))
+            y1 = self.size//2 + int(self.size//2 * 0.7 * math.sin(angle))
+            x2 = self.size//2 + int(self.size//2 * 1.0 * math.cos(angle))
+            y2 = self.size//2 + int(self.size//2 * 1.0 * math.sin(angle))
+            pygame.draw.line(self.image, (255, 0, 255), (x1, y1), (x2, y2), 3)
+        
+        self.rect = self.image.get_rect()
+        self.rect.centerx = WIDTH // 2
+        self.rect.y = -self.size
+        self.speed = 0.8 * (HEIGHT/720)
+        self.health = 20 + wave * 5
+        self.max_health = self.health
+        self.direction = 1
+        self.move_speed = 2 * (WIDTH/1280)
+        self.shoot_cooldown = 0
+        self.wave = wave
+
+    def update(self):
+        # Спуск вниз до определённой точки
+        if self.rect.y < HEIGHT // 6:
+            self.rect.y += self.speed
+        else:
+            # Движение влево-вправо
+            self.rect.x += self.direction * self.move_speed
+            if self.rect.right > WIDTH - 50:
+                self.direction = -1
+            elif self.rect.left < 50:
+                self.direction = 1
+        
+        self.shoot_cooldown -= 1
+
+    def hit(self, damage=1):
+        self.health -= damage
+        return self.health <= 0
+
+    def get_health_ratio(self):
+        return self.health / self.max_health
+
 class Game:
     def __init__(self):
         self.all_sprites = pygame.sprite.Group()
@@ -1003,6 +1998,23 @@ class Game:
         self.particles = pygame.sprite.Group()
         self.clouds = pygame.sprite.Group()
         self.bullets = pygame.sprite.Group()
+        self.health_pickups = pygame.sprite.Group()
+        self.bosses = pygame.sprite.Group()
+        self.mega_bombs = pygame.sprite.Group()
+        self.coin_pickups = pygame.sprite.Group()
+        self.ufos = pygame.sprite.Group()
+        self.enemy_bullets = pygame.sprite.Group()
+        self.barrels = pygame.sprite.Group()
+        
+        # Stats
+        self.kills = 0
+        self.crystals_collected = 0
+        self.new_achievements = []
+        
+        # Performance caps
+        self.max_bullets = 120
+        self.particle_limit = 400
+        self.sprite_limit = 1500
         
         # Игрок с текущим скином
         current_skin = save_data.data['current_skin']
@@ -1017,12 +2029,16 @@ class Game:
         
         self.score = 0
         self.coins_earned = 0
-        self.crystal_spawn_rate = 60  # ИЗМЕНЕНО: Еще чаще (было 70)
-        self.asteroid_spawn_rate = 80  # ИЗМЕНЕНО: Намного чаще (было 100)
-        self.meteor_spawn_rate = 150  # ИЗМЕНЕНО: Реже (было 120)
-        self.power_star_spawn_rate = 500  # ИЗМЕНЕНО: Чуть чаще (было 450)
+        self.crystal_spawn_rate = 60
+        self.asteroid_spawn_rate = 80
+        self.meteor_spawn_rate = 150
+        self.power_star_spawn_rate = 500
+        self.health_pickup_spawn_rate = 800
+        self.mega_bomb_spawn_rate = 1200  # Редко
+        self.coin_spawn_rate = 400
+        self.ufo_spawn_rate = 600
+        self.barrel_spawn_rate = 900
         
-        # НОВОЕ: Улучшенная система сложности
         self.difficulty_multiplier = 1.0
         self.meteor_spawn_increase = 0
         
@@ -1033,20 +2049,27 @@ class Game:
         self.game_over = False
         self.auto_shoot = False
         
-        # Пауза и старт
         self.paused = False
         self.countdown = 3
         self.countdown_timer = 60
         
-        # НОВОЕ: Комбо система
         self.combo = 0
         self.combo_timer = 0
         self.max_combo = 0
         
-        # НОВОЕ: Волны врагов
         self.wave = 1
         self.wave_timer = 0
         self.enemies_in_wave = 0
+        self.boss_active = False
+        
+        # Визуальные эффекты
+        self.screen_shake = 0
+        self.damage_flash = 0
+        self.wave_announce_timer = 0
+        
+        # Кнопка паузы
+        scale = min(WIDTH/1280, HEIGHT/720)
+        self.pause_btn = Button(WIDTH - int(120 * scale), int(140 * scale), int(100 * scale), int(40 * scale), "⏸ Pause", SOFT_PURPLE, SOFT_PINK)
 
     def spawn_crystal(self):
         crystal = Crystal()
@@ -1062,6 +2085,162 @@ class Game:
         power_star = PowerStar()
         self.all_sprites.add(power_star)
         self.power_stars.add(power_star)
+
+    def spawn_health_pickup(self):
+        pickup = HealthPickup()
+        self.all_sprites.add(pickup)
+        self.health_pickups.add(pickup)
+
+    def spawn_mega_bomb(self):
+        bomb = MegaBomb()
+        self.all_sprites.add(bomb)
+        self.mega_bombs.add(bomb)
+
+    def spawn_coin(self, x=None, y=None, value=5):
+        coin = CoinPickup(value)
+        if x is not None and y is not None:
+            coin.rect.centerx = x
+            coin.rect.centery = y
+        self.all_sprites.add(coin)
+        self.coin_pickups.add(coin)
+
+    def spawn_ufo(self):
+        ufo = UFO()
+        self.all_sprites.add(ufo)
+        self.ufos.add(ufo)
+
+    def spawn_barrel(self):
+        barrel = ExplosiveBarrel()
+        self.all_sprites.add(barrel)
+        self.barrels.add(barrel)
+
+    def trigger_barrel_explosion(self, x, y, radius=100):
+        """Взрыв бочки - наносит урон всем врагам в радиусе"""
+        # Визуальный эффект
+        for _ in range(30):
+            angle = random.uniform(0, math.pi * 2)
+            dist = random.uniform(10, radius)
+            px = x + math.cos(angle) * dist
+            py = y + math.sin(angle) * dist
+            color = random.choice([(255, 100, 0), (255, 200, 0), (255, 50, 0)])
+            particle = Particle(px, py, color)
+            self.all_sprites.add(particle)
+            self.particles.add(particle)
+        
+        # Урон врагам
+        for asteroid in list(self.asteroids):
+            dist = math.sqrt((asteroid.rect.centerx - x)**2 + (asteroid.rect.centery - y)**2)
+            if dist <= radius:
+                if asteroid.hit(5):
+                    self.create_particles(asteroid.rect.centerx, asteroid.rect.centery, (255, 100, 0))
+                    self.score += 15
+                    self.coins_earned += 1
+                    self.kills += 1
+                    asteroid.kill()
+        
+        for meteor in list(self.meteors):
+            dist = math.sqrt((meteor.rect.centerx - x)**2 + (meteor.rect.centery - y)**2)
+            if dist <= radius:
+                if meteor.hit(5):
+                    self.create_particles(meteor.rect.centerx, meteor.rect.centery, (255, 150, 0))
+                    self.score += 25
+                    self.kills += 1
+                    meteor.kill()
+        
+        for ufo in list(self.ufos):
+            dist = math.sqrt((ufo.rect.centerx - x)**2 + (ufo.rect.centery - y)**2)
+            if dist <= radius:
+                if ufo.hit(5):
+                    self.create_particles(ufo.rect.centerx, ufo.rect.centery, (100, 150, 255))
+                    self.score += 50
+                    self.coins_earned += 5
+                    self.kills += 1
+                    ufo.kill()
+
+    def check_achievement(self, achievement_id):
+        if achievement_id not in save_data.data['achievements']:
+            save_data.data['achievements'].append(achievement_id)
+            self.new_achievements.append(achievement_id)
+            save_data.save()
+
+    def trigger_mega_explosion(self):
+        """Уничтожает все астероиды и метеоры на экране"""
+        total_score = 0
+        total_coins = 0
+        
+        # Уничтожаем астероиды
+        for asteroid in list(self.asteroids):
+            self.create_particles(asteroid.rect.centerx, asteroid.rect.centery, (255, 200, 0))
+            total_score += 20
+            total_coins += 1
+            asteroid.kill()
+        
+        # Уничтожаем метеоры
+        for meteor in list(self.meteors):
+            for _ in range(15):
+                particle_color = (255, random.randint(100, 255), 0)
+                particle = Particle(meteor.rect.centerx, meteor.rect.centery, particle_color)
+                self.all_sprites.add(particle)
+                self.particles.add(particle)
+            total_score += 35
+            total_coins += 2
+            meteor.kill()
+        
+        self.score += total_score
+        self.coins_earned += total_coins
+        self.kills += len(self.asteroids) + len(self.meteors)
+        
+        # Эпичный эффект взрыва на весь экран
+        for _ in range(100):
+            x = random.randint(0, WIDTH)
+            y = random.randint(0, HEIGHT)
+            color = random.choice([(255, 200, 0), (255, 100, 0), (255, 255, 100), (255, 0, 100)])
+            particle = Particle(x, y, color)
+            self.all_sprites.add(particle)
+            self.particles.add(particle)
+
+    def create_plasma_explosion(self, x, y):
+        """Плазменный взрыв - наносит урон всем врагам в радиусе"""
+        explosion_radius = 80
+        
+        # Визуальный эффект
+        for _ in range(25):
+            angle = random.uniform(0, math.pi * 2)
+            dist = random.uniform(10, explosion_radius)
+            px = x + math.cos(angle) * dist
+            py = y + math.sin(angle) * dist
+            color = random.choice([(255, 0, 255), (255, 100, 255), (200, 0, 200), (255, 150, 255)])
+            particle = Particle(px, py, color)
+            self.all_sprites.add(particle)
+            self.particles.add(particle)
+        
+        # Наносим урон всем врагам в радиусе
+        for asteroid in list(self.asteroids):
+            dist = math.sqrt((asteroid.rect.centerx - x)**2 + (asteroid.rect.centery - y)**2)
+            if dist <= explosion_radius:
+                if asteroid.hit(2):  # 2 урона от взрыва
+                    self.create_particles(asteroid.rect.centerx, asteroid.rect.centery, (255, 0, 255))
+                    self.score += 15
+                    self.coins_earned += 1
+                    self.kills += 1
+                    asteroid.kill()
+        
+        for meteor in list(self.meteors):
+            dist = math.sqrt((meteor.rect.centerx - x)**2 + (meteor.rect.centery - y)**2)
+            if dist <= explosion_radius:
+                if meteor.hit(2):
+                    self.create_particles(meteor.rect.centerx, meteor.rect.centery, (255, 100, 255))
+                    self.score += 25
+                    self.coins_earned += 2
+                    self.kills += 1
+                    meteor.kill()
+
+    def spawn_boss(self):
+        if not self.boss_active:
+            boss = Boss(self.wave)
+            self.all_sprites.add(boss)
+            self.bosses.add(boss)
+            self.boss_active = True
 
     def create_particles(self, x, y, color):
         # create fewer particles if perf mode or many particles present
@@ -1102,6 +2281,12 @@ class Game:
         if event.type == pygame.KEYUP:
             if event.key == pygame.K_SPACE:
                 self.auto_shoot = False
+        
+        # Кнопка паузы
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            if self.countdown <= 0 and not self.game_over:
+                if self.pause_btn.is_clicked(event.pos):
+                    self.paused = not self.paused
         
         return None
 
@@ -1179,6 +2364,68 @@ class Game:
         # Спавн звездочек способностей
         if self.time_played % self.power_star_spawn_rate == 0:
             self.spawn_power_star()
+        
+        # Спавн звездочек восстановления здоровья
+        if self.time_played % self.health_pickup_spawn_rate == 0:
+            self.spawn_health_pickup()
+        
+        # Спавн мега бомб (редко)
+        if self.time_played % self.mega_bomb_spawn_rate == 0:
+            self.spawn_mega_bomb()
+        
+        # Спавн монет
+        if self.time_played % self.coin_spawn_rate == 0:
+            self.spawn_coin()
+        
+        # Спавн UFO (с волны 3)
+        if self.wave >= 3 and self.time_played % self.ufo_spawn_rate == 0:
+            self.spawn_ufo()
+        
+        # Спавн взрывных бочек (с волны 2)
+        if self.wave >= 2 and self.time_played % self.barrel_spawn_rate == 0:
+            self.spawn_barrel()
+        
+        # UFO стреляют по игроку
+        time_slow_active = 'time_slow' in self.player.active_powers
+        for ufo in self.ufos:
+            if ufo.can_shoot() and ufo.rect.y > 0:
+                enemy_bullet = EnemyBullet(
+                    ufo.rect.centerx, 
+                    ufo.rect.bottom,
+                    self.player.rect.centerx,
+                    self.player.rect.centery
+                )
+                if time_slow_active:
+                    enemy_bullet.vel_x *= 0.5
+                    enemy_bullet.vel_y *= 0.5
+                self.all_sprites.add(enemy_bullet)
+                self.enemy_bullets.add(enemy_bullet)
+        
+        # Time Slow эффект - замедляем врагов
+        if time_slow_active:
+            for asteroid in self.asteroids:
+                asteroid.rect.y -= asteroid.speed * 0.5  # Откатываем половину движения
+            for meteor in self.meteors:
+                meteor.rect.y -= meteor.speed * 0.5
+            for ufo in self.ufos:
+                ufo.rect.y -= ufo.speed_y * 0.5
+        
+        # Эффект магнита - притягиваем кристаллы к игроку
+        if 'magnet' in self.player.active_powers:
+            for crystal in self.crystals:
+                dx = self.player.rect.centerx - crystal.rect.centerx
+                dy = self.player.rect.centery - crystal.rect.centery
+                dist = math.sqrt(dx*dx + dy*dy)
+                if dist > 0 and dist < 300:
+                    crystal.rect.x += dx / dist * 5
+                    crystal.rect.y += dy / dist * 5
+            for coin in self.coin_pickups:
+                dx = self.player.rect.centerx - coin.rect.centerx
+                dy = self.player.rect.centery - coin.rect.centery
+                dist = math.sqrt(dx*dx + dy*dy)
+                if dist > 0 and dist < 300:
+                    coin.rect.x += dx / dist * 5
+                    coin.rect.y += dy / dist * 5
 
         # Столкновения пуль с кристаллами
         hits = pygame.sprite.groupcollide(self.bullets, self.crystals, True, False)
@@ -1188,12 +2435,21 @@ class Game:
                     # УЛУЧШЕНО: Комбо система
                     self.combo += 1
                     self.max_combo = max(self.max_combo, self.combo)
-                    self.combo_timer = 120  # 2 секунды
+                    self.combo_timer = 120
+                    self.crystals_collected += 1
                     
                     base_score = 15
                     combo_bonus = self.combo * 2
                     self.score += base_score + combo_bonus
-                    self.coins_earned += 1 + (self.combo // 5)  # Бонусные монеты за комбо
+                    self.coins_earned += 1 + (self.combo // 5)
+                    
+                    # Проверяем достижения комбо
+                    if self.combo >= 5:
+                        self.check_achievement('combo_5')
+                    if self.combo >= 10:
+                        self.check_achievement('combo_10')
+                    if self.combo >= 20:
+                        self.check_achievement('combo_20')
                     
                     self.create_particles(crystal.rect.centerx, crystal.rect.centery, crystal.color)
                     crystal.kill()
@@ -1202,18 +2458,32 @@ class Game:
         hits = pygame.sprite.groupcollide(self.bullets, self.asteroids, False, False)
         for bullet, hit_asteroids in hits.items():
             for asteroid in hit_asteroids:
+                # Плазменный взрыв - наносит урон всем вокруг
+                if hasattr(bullet, 'explodes') and bullet.explodes:
+                    self.create_plasma_explosion(bullet.rect.centerx, bullet.rect.centery)
+                
                 if not bullet.phase:
                     bullet.kill()
                 if asteroid.hit(bullet.damage):
-                    # УЛУЧШЕНО: Больше очков и комбо
                     self.combo += 1
                     self.max_combo = max(self.max_combo, self.combo)
                     self.combo_timer = 120
+                    self.kills += 1
+                    
+                    # Проверка первого убийства
+                    if self.kills == 1:
+                        self.check_achievement('first_blood')
+                    if self.kills >= 100:
+                        self.check_achievement('kills_100')
                     
                     base_score = 25
                     combo_bonus = self.combo * 3
                     self.score += base_score + combo_bonus
                     self.coins_earned += 2 + (self.combo // 3)
+                    
+                    # Иногда дропаем монетку при убийстве
+                    if random.random() < 0.15:
+                        self.spawn_coin(asteroid.rect.centerx, asteroid.rect.centery, 3)
                     
                     self.create_particles(asteroid.rect.centerx, asteroid.rect.centery, (255, 100, 100))
                     asteroid.kill()
@@ -1222,19 +2492,27 @@ class Game:
         hits = pygame.sprite.groupcollide(self.bullets, self.meteors, False, False)
         for bullet, hit_meteors in hits.items():
             for meteor in hit_meteors:
+                # Плазменный взрыв
+                if hasattr(bullet, 'explodes') and bullet.explodes:
+                    self.create_plasma_explosion(bullet.rect.centerx, bullet.rect.centery)
+                
                 if not bullet.phase:
                     bullet.kill()
                 if meteor.hit(bullet.damage):
                     self.combo += 1
                     self.max_combo = max(self.max_combo, self.combo)
                     self.combo_timer = 120
+                    self.kills += 1
                     
-                    base_score = 40  # Больше очков за метеоры!
+                    base_score = 40
                     combo_bonus = self.combo * 4
                     self.score += base_score + combo_bonus
                     self.coins_earned += 3 + (self.combo // 2)
                     
-                    # УЛУЧШЕНО: Больше огненных частиц
+                    # Дроп монет с метеоров выше
+                    if random.random() < 0.25:
+                        self.spawn_coin(meteor.rect.centerx, meteor.rect.centery, 5)
+                    
                     for _ in range(30):
                         particle_color = random.choice([
                             (255, random.randint(100, 200), 0),
@@ -1249,7 +2527,6 @@ class Game:
         # Столкновения игрока с астероидами
         hits = pygame.sprite.spritecollide(self.player, self.asteroids, True, pygame.sprite.collide_circle_ratio(0.8))
         for asteroid in hits:
-            # ИЗМЕНЕНО: Больше урона (было 25)
             if self.player.take_damage(35):
                 self.game_over = True
                 save_data.data['coins'] += self.coins_earned
@@ -1257,11 +2534,13 @@ class Game:
                     save_data.data['high_score'] = self.score
                 save_data.save()
             self.create_particles(asteroid.rect.centerx, asteroid.rect.centery, (255, 0, 0))
-            # НОВОЕ: Сбрасываем комбо при получении урона
             self.combo = 0
             self.combo_timer = 0
+            # Эффекты урона
+            self.screen_shake = 15
+            self.damage_flash = 20
 
-        # НОВОЕ: Столкновения игрока с метеорами
+        # Столкновения игрока с метеорами
         hits = pygame.sprite.spritecollide(self.player, self.meteors, True, pygame.sprite.collide_circle_ratio(0.7))
         for meteor in hits:
             damage = int(40 * self.difficulty_multiplier)
@@ -1271,7 +2550,7 @@ class Game:
                 if self.score > save_data.data['high_score']:
                     save_data.data['high_score'] = self.score
                 save_data.save()
-            # УЛУЧШЕНО: Огненный взрыв
+            # Огненный взрыв
             for _ in range(40):
                 particle_color = (255, random.randint(50, 200), 0)
                 particle = Particle(meteor.rect.centerx, meteor.rect.centery, particle_color)
@@ -1279,6 +2558,9 @@ class Game:
                 self.particles.add(particle)
             self.combo = 0
             self.combo_timer = 0
+            # Сильные эффекты урона
+            self.screen_shake = 25
+            self.damage_flash = 30
 
         # Сбор кристаллов игроком
         player_hits = pygame.sprite.spritecollide(self.player, self.crystals, True, pygame.sprite.collide_circle_ratio(0.7))
@@ -1293,9 +2575,118 @@ class Game:
             self.player.add_power(star.power_type, star.power_data['duration'])
             self.create_particles(star.rect.centerx, star.rect.centery, star.power_data['color'])
 
+        # Сбор хилок (health pickups)
+        health_hits = pygame.sprite.spritecollide(self.player, self.health_pickups, True, pygame.sprite.collide_circle_ratio(0.7))
+        for pickup in health_hits:
+            old_health = self.player.health
+            self.player.health = min(self.player.max_health, self.player.health + pickup.heal_amount)
+            healed = self.player.health - old_health
+            if healed > 0:
+                self.score += 10
+            self.create_particles(pickup.rect.centerx, pickup.rect.centery, (255, 100, 100))
+        
+        # Сбор мега бомб
+        bomb_hits = pygame.sprite.spritecollide(self.player, self.mega_bombs, True, pygame.sprite.collide_circle_ratio(0.7))
+        for bomb in bomb_hits:
+            self.trigger_mega_explosion()
+        
+        # Сбор монет
+        coin_hits = pygame.sprite.spritecollide(self.player, self.coin_pickups, True, pygame.sprite.collide_circle_ratio(0.7))
+        for coin in coin_hits:
+            self.coins_earned += coin.value
+            self.create_particles(coin.rect.centerx, coin.rect.centery, GOLD)
+        
+        # Столкновения пуль с UFO
+        hits = pygame.sprite.groupcollide(self.bullets, self.ufos, False, False)
+        for bullet, hit_ufos in hits.items():
+            for ufo in hit_ufos:
+                if not bullet.phase:
+                    bullet.kill()
+                if ufo.hit(bullet.damage):
+                    self.combo += 1
+                    self.max_combo = max(self.max_combo, self.combo)
+                    self.combo_timer = 120
+                    self.kills += 1
+                    
+                    self.score += 60
+                    self.coins_earned += 5
+                    
+                    # UFO дропают больше монет
+                    for _ in range(random.randint(2, 4)):
+                        self.spawn_coin(ufo.rect.centerx + random.randint(-20, 20), 
+                                       ufo.rect.centery + random.randint(-20, 20), 
+                                       random.randint(3, 8))
+                    
+                    self.create_particles(ufo.rect.centerx, ufo.rect.centery, (100, 150, 255))
+                    ufo.kill()
+        
+        # Столкновения пуль с бочками
+        hits = pygame.sprite.groupcollide(self.bullets, self.barrels, True, True)
+        for bullet, hit_barrels in hits.items():
+            for barrel in hit_barrels:
+                self.trigger_barrel_explosion(barrel.rect.centerx, barrel.rect.centery, barrel.explosion_radius)
+                self.score += 30
+        
+        # Столкновения игрока с UFO
+        hits = pygame.sprite.spritecollide(self.player, self.ufos, True, pygame.sprite.collide_circle_ratio(0.8))
+        for ufo in hits:
+            if self.player.take_damage(30):
+                self.game_over = True
+                save_data.data['coins'] += self.coins_earned
+                if self.score > save_data.data['high_score']:
+                    save_data.data['high_score'] = self.score
+                save_data.save()
+            self.create_particles(ufo.rect.centerx, ufo.rect.centery, (100, 150, 255))
+            self.combo = 0
+            self.screen_shake = 20
+            self.damage_flash = 25
+        
+        # Вражеские пули попадают в игрока
+        hits = pygame.sprite.spritecollide(self.player, self.enemy_bullets, True, pygame.sprite.collide_circle_ratio(0.7))
+        for bullet in hits:
+            if self.player.take_damage(bullet.damage):
+                self.game_over = True
+                save_data.data['coins'] += self.coins_earned
+                if self.score > save_data.data['high_score']:
+                    save_data.data['high_score'] = self.score
+                save_data.save()
+            self.combo = 0
+            self.screen_shake = 10
+            self.damage_flash = 15
+        
+        # Проверка достижений
+        if self.wave >= 5:
+            self.check_achievement('wave_5')
+        if self.wave >= 10:
+            self.check_achievement('wave_10')
+        if self.coins_earned >= 100:
+            self.check_achievement('coins_100')
+        if self.coins_earned >= 500:
+            self.check_achievement('coins_500')
+        if self.score >= 1000:
+            self.check_achievement('score_1000')
+        if self.score >= 5000:
+            self.check_achievement('score_5000')
+        if self.crystals_collected >= 50:
+            self.check_achievement('crystals_50')
+
     def draw(self):
+        # Эффект тряски экрана
+        shake_offset_x = 0
+        shake_offset_y = 0
+        if self.screen_shake > 0:
+            shake_offset_x = random.randint(-self.screen_shake, self.screen_shake)
+            shake_offset_y = random.randint(-self.screen_shake, self.screen_shake)
+            self.screen_shake -= 1
+        
+        # Создаём временную поверхность для тряски
+        if shake_offset_x != 0 or shake_offset_y != 0:
+            temp_surface = pygame.Surface((WIDTH, HEIGHT))
+            old_screen = screen
+        
         draw_gradient_background()
         draw_stars(self.time_played)
+        
         # FPS display
         try:
             fps_text = FPS_FONT.render(f"FPS: {int(clock.get_fps())}", True, WHITE)
@@ -1323,8 +2714,20 @@ class Game:
                 pulse = (math.sin(self.time_played * 0.2) + 1) / 2
                 alpha = int(10 + pulse * 20)
                 overlay.fill((0, 255, 255, alpha))
+            elif 'magnet' in self.player.active_powers:
+                pulse = (math.sin(self.time_played * 0.15) + 1) / 2
+                alpha = int(15 + pulse * 20)
+                overlay.fill((255, 215, 0, alpha))
             
             screen.blit(overlay, (0, 0))
+        
+        # Эффект красной вспышки при уроне
+        if self.damage_flash > 0:
+            flash_alpha = int(100 * (self.damage_flash / 30))
+            flash_overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+            flash_overlay.fill((255, 0, 0, flash_alpha))
+            screen.blit(flash_overlay, (0, 0))
+            self.damage_flash -= 1
         
         self.all_sprites.draw(screen)
         
@@ -1353,13 +2756,16 @@ class Game:
         minutes = self.time_played // (60 * FPS)
         seconds = (self.time_played // FPS) % 60
         
+        # Красивый счёт с тенью
         score_text = self.font_large.render(f"✨ {self.score}", True, SOFT_YELLOW)
+        score_shadow = self.font_large.render(f"✨ {self.score}", True, (50, 50, 80))
+        screen.blit(score_shadow, (int(42 * scale), int(42 * scale)))
         screen.blit(score_text, (int(40 * scale), int(40 * scale)))
         
         coins_text = self.font_small.render(f"💰 +{self.coins_earned}", True, GOLD)
         screen.blit(coins_text, (int(40 * scale), int(120 * scale)))
         
-        # НОВОЕ: Волна и комбо
+        # Волна и комбо
         wave_text = self.font_small.render(f"Wave {self.wave}", True, MINT)
         screen.blit(wave_text, (int(40 * scale), int(170 * scale)))
         
@@ -1421,6 +2827,11 @@ class Game:
         skin_rect = skin_text.get_rect()
         screen.blit(skin_text, (WIDTH - skin_rect.width - int(40 * scale), int(90 * scale)))
         
+        # Кнопка паузы (только если игра активна)
+        if self.countdown <= 0 and not self.game_over:
+            self.pause_btn.text = "▶ Resume" if self.paused else "⏸ Pause"
+            self.pause_btn.draw(screen)
+        
         # НОВОЕ: Подсказка с комбо
         if not self.game_over and not self.paused:
             hint = self.font_tiny.render("SPACE - shoot • P - pause • ESC - menu • Keep combo!", True, WHITE)
@@ -1459,14 +2870,34 @@ class Game:
             coins_rect = coins_earned.get_rect(center=(WIDTH//2, HEIGHT//2 + 20))
             screen.blit(coins_earned, coins_rect)
             
-            # НОВОЕ: Максимальное комбо
+            # Максимальное комбо
             if self.max_combo > 1:
                 max_combo_text = self.font_small.render(f"Max Combo: x{self.max_combo}", True, MINT)
                 max_combo_rect = max_combo_text.get_rect(center=(WIDTH//2, HEIGHT//2 + 50))
                 screen.blit(max_combo_text, max_combo_rect)
             
+            # Статистика
+            stats_y = HEIGHT//2 + 80
+            stats_text = self.font_tiny.render(f"Kills: {self.kills} | Crystals: {self.crystals_collected} | Wave: {self.wave}", True, LAVENDER)
+            stats_rect = stats_text.get_rect(center=(WIDTH//2, stats_y))
+            screen.blit(stats_text, stats_rect)
+            
+            # Новые достижения
+            if self.new_achievements:
+                ach_y = stats_y + 30
+                ach_text = self.font_small.render("🏆 NEW ACHIEVEMENTS! 🏆", True, GOLD)
+                ach_rect = ach_text.get_rect(center=(WIDTH//2, ach_y))
+                screen.blit(ach_text, ach_rect)
+                
+                for i, ach_id in enumerate(self.new_achievements[:3]):  # Показываем макс 3
+                    if ach_id in ACHIEVEMENTS:
+                        ach = ACHIEVEMENTS[ach_id]
+                        ach_line = self.font_tiny.render(f"{ach['icon']} {ach['name']}: {ach['desc']}", True, SOFT_YELLOW)
+                        ach_line_rect = ach_line.get_rect(center=(WIDTH//2, ach_y + 25 + i * 20))
+                        screen.blit(ach_line, ach_line_rect)
+            
             restart_text = self.font_small.render("Press R to restart • ESC for menu", True, WHITE)
-            restart_rect = restart_text.get_rect(center=(WIDTH//2, HEIGHT//2 + 100))
+            restart_rect = restart_text.get_rect(center=(WIDTH//2, HEIGHT//2 + 180))
             screen.blit(restart_text, restart_rect)
 
 def main():
@@ -1493,6 +2924,14 @@ def main():
                         save_data.data['coins'] += getattr(game, 'coins_earned', 0)
                         if getattr(game, 'score', 0) > save_data.data.get('high_score', 0):
                             save_data.data['high_score'] = game.score
+                        # Сохраняем статистику
+                        save_data.data['total_kills'] = save_data.data.get('total_kills', 0) + getattr(game, 'kills', 0)
+                        save_data.data['total_crystals'] = save_data.data.get('total_crystals', 0) + getattr(game, 'crystals_collected', 0)
+                        if getattr(game, 'wave', 1) > save_data.data.get('max_wave', 1):
+                            save_data.data['max_wave'] = game.wave
+                        if getattr(game, 'max_combo', 0) > save_data.data.get('max_combo', 0):
+                            save_data.data['max_combo'] = game.max_combo
+                        save_data.data['games_played'] = save_data.data.get('games_played', 0) + 1
                         save_data.save()
                     except Exception:
                         pass
