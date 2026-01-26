@@ -12,14 +12,10 @@ import math
 import json
 import os
 
-# init pygame stuff
+# Инициализация Pygame
 pygame.init()
 
-display_info = pygame.display.Info()
-SCREEN_WIDTH = display_info.current_w
-SCREEN_HEIGHT = display_info.current_h
-
-# colors - went with pastel theme cuz why not
+# Константы - релаксирующие пастельные цвета
 WIDTH, HEIGHT = 1280, 720  # Стандартное разрешение по умолчанию
 FPS = 60
 DEEP_BLUE = (20, 24, 82)
@@ -35,7 +31,7 @@ GOLD = (255, 215, 0)
 RED = (255, 0, 0)
 GREEN = (0, 255, 0)
 
-# ship configs - balanced these by feel, not math lol
+# Определение скинов с уникальными способностями
 SKINS = {
     'default': {
         'name': 'Basic',
@@ -47,7 +43,7 @@ SKINS = {
         'bullet_speed': 8,
         'bullet_color': SOFT_YELLOW,
         'description': 'Standard ship',
-        'health': 80
+        'health': 80  # ИЗМЕНЕНО: было 100
     },
     'rapid': {
         'name': 'Rapid Fire',
@@ -59,7 +55,7 @@ SKINS = {
         'bullet_speed': 10,
         'bullet_color': SOFT_PINK,
         'description': 'Shoots 2x faster',
-        'health': 60
+        'health': 60  # ИЗМЕНЕНО: было 80
     },
     'power': {
         'name': 'Power Shot',
@@ -72,7 +68,7 @@ SKINS = {
         'bullet_color': LIGHT_BLUE,
         'triple': True,
         'description': 'Shoots three bullets',
-        'health': 70
+        'health': 70  # ИЗМЕНЕНО: было 90
     },
     'rainbow': {
         'name': 'Rainbow',
@@ -85,7 +81,7 @@ SKINS = {
         'bullet_color': None,
         'rainbow': True,
         'description': 'Colorful powerful bullets',
-        'health': 80
+        'health': 80  # ИЗМЕНЕНО: было 100
     },
     'tank': {
         'name': 'Tank',
@@ -97,7 +93,7 @@ SKINS = {
         'bullet_speed': 6,
         'bullet_color': (150, 150, 150),
         'description': 'Extra health',
-        'health': 120
+        'health': 120  # ИЗМЕНЕНО: было 150
     },
     'sniper': {
         'name': 'Sniper',
@@ -109,7 +105,7 @@ SKINS = {
         'bullet_speed': 15,
         'bullet_color': (150, 200, 255),
         'description': 'Fast bullets',
-        'health': 50
+        'health': 50  # ИЗМЕНЕНО: было 70
     },
     'ghost': {
         'name': 'Ghost',
@@ -122,7 +118,7 @@ SKINS = {
         'bullet_color': (220, 220, 255),
         'description': 'Bullets pass through',
         'phase': True,
-        'health': 65
+        'health': 65  # ИЗМЕНЕНО: было 85
     },
     'burst': {
         'name': 'Burst',
@@ -135,14 +131,15 @@ SKINS = {
         'bullet_color': (255, 150, 0),
         'burst': True,
         'description': 'Fires 5 bullets',
-        'health': 60
+        'health': 60  # ИЗМЕНЕНО: было 75
     }
 }
 
-# save/load stuff
+# Класс для сохранения данных
 class SaveData:
     def __init__(self):
-        self.filepath = '/Users/olekzhyrko/Desktop/cucumber/save.json'
+        # use relative path to script so it works on other machines
+        self.filepath = os.path.join(os.path.dirname(__file__), 'save.json')
         self.data = self.load()
 
     def load(self):
@@ -151,25 +148,17 @@ class SaveData:
             'owned_skins': ['default'],
             'current_skin': 'default',
             'high_score': 0,
+            'perf_mode': False,  # reduce particles/spawns when True
             'math_correct': 0,
             'english_learned': 0,
-            'education_level': 1,
-            'total_kills': 0,
-            'total_games': 0,
-            'total_time': 0,
-            'best_combo': 0,
-            'total_coins': 0,
-            'game_history': [],
-            'volume': 70,
-            'difficulty': 'Normal',
-            'fullscreen': False,
-            'leaderboard': []
+            'education_level': 1
         }
         
         if os.path.exists(self.filepath):
             try:
                 with open(self.filepath, 'r', encoding='utf-8') as f:
                     loaded_data = json.load(f)
+                    # Обновляем старые сохранения новыми ключами
                     for key, value in default_data.items():
                         if key not in loaded_data:
                             loaded_data[key] = value
@@ -185,25 +174,44 @@ class SaveData:
 
 save_data = SaveData()
 
-# Создание окна - обычный оконный режим с возможностью изменения размера
+# Глобальные для оптимизаций/кэша
+STAR_COUNT = 120
+GRADIENT_SURFACE = None
+FPS_FONT = pygame.font.Font(None, 24)
+
+# Create screen
 def create_screen():
-    global WIDTH, HEIGHT, screen, stars
-    
-def create_screen():
-    global WIDTH, HEIGHT, screen, stars
-    
-    WIDTH, HEIGHT = 1280, 720
+    global WIDTH, HEIGHT, screen, stars, GRADIENT_SURFACE, STAR_COUNT, FPS_FONT
+
+    # keep current WIDTH/HEIGHT (may be resized later)
     screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
     pygame.display.set_caption("Space Crystals ✨")
-    
+
+    # star count reduced for performance; regenerate here
+    stars = [(random.randint(0, WIDTH), random.randint(0, HEIGHT), random.uniform(0.5, 2)) for _ in range(STAR_COUNT)]
+
+    # create cached gradient surface
+    GRADIENT_SURFACE = pygame.Surface((WIDTH, HEIGHT))
+    for y in range(HEIGHT):
+        ratio = y / HEIGHT
+        r = int(DEEP_BLUE[0] + (SOFT_PURPLE[0] - DEEP_BLUE[0]) * ratio)
+        g = int(DEEP_BLUE[1] + (SOFT_PURPLE[1] - DEEP_BLUE[1]) * ratio)
+        b = int(DEEP_BLUE[2] + (SOFT_PURPLE[2] - DEEP_BLUE[2]) * ratio)
+        pygame.draw.line(GRADIENT_SURFACE, (r, g, b), (0, y), (WIDTH, y))
+
+    FPS_FONT = pygame.font.Font(None, 24)
+    return screen
+
+screen = create_screen()
 clock = pygame.time.Clock()
 
 # Статичные звезды для фона
-stars = [(random.randint(0, WIDTH), random.randint(0, HEIGHT), random.uniform(0.5, 2)) for _ in range(200)]
+stars = [(random.randint(0, WIDTH), random.randint(0, HEIGHT), random.uniform(0.5, 2)) for _ in range(120)]
 
 class Player(pygame.sprite.Sprite):
     def __init__(self, skin_id='default'):
         super().__init__()
+        self.skin_id = skin_id
         self.skin = SKINS[skin_id]
         self.size = int(45 * min(WIDTH/1280, HEIGHT/720))
         
@@ -488,20 +496,25 @@ class Button:
         return self.rect.collidepoint(pos)
 
 def draw_gradient_background():
-    for y in range(HEIGHT):
-        ratio = y / HEIGHT
-        r = int(DEEP_BLUE[0] + (SOFT_PURPLE[0] - DEEP_BLUE[0]) * ratio)
-        g = int(DEEP_BLUE[1] + (SOFT_PURPLE[1] - DEEP_BLUE[1]) * ratio)
-        b = int(DEEP_BLUE[2] + (SOFT_PURPLE[2] - DEEP_BLUE[2]) * ratio)
-        pygame.draw.line(screen, (r, g, b), (0, y), (WIDTH, y))
+    # blit cached gradient (created on screen creation / resize)
+    if 'GRADIENT_SURFACE' in globals() and GRADIENT_SURFACE:
+        screen.blit(GRADIENT_SURFACE, (0, 0))
+    else:
+        # fallback
+        for y in range(HEIGHT):
+            ratio = y / HEIGHT
+            r = int(DEEP_BLUE[0] + (SOFT_PURPLE[0] - DEEP_BLUE[0]) * ratio)
+            g = int(DEEP_BLUE[1] + (SOFT_PURPLE[1] - DEEP_BLUE[1]) * ratio)
+            b = int(DEEP_BLUE[2] + (SOFT_PURPLE[2] - DEEP_BLUE[2]) * ratio)
+            pygame.draw.line(screen, (r, g, b), (0, y), (WIDTH, y))
 
 def draw_stars(time_offset=0):
-    for star in stars:
-        x, y, size = star
-        pulse = (math.sin(time_offset * 0.02 + x * 0.01) + 1) / 2
-        brightness = int(180 + 75 * pulse)
+    # fewer stars + cheaper pulsing
+    for x, y, size in stars:
+        pulse = (math.sin(time_offset * 0.015 + x * 0.008) + 1) / 2
+        brightness = int(180 + 50 * pulse)
         color = (brightness, brightness, 255)
-        pygame.draw.circle(screen, color, (int(x), int(y)), int(size))
+        pygame.draw.circle(screen, color, (int(x), int(y)), max(1, int(size)))
 
 class MainMenu:
     def __init__(self):
@@ -510,15 +523,11 @@ class MainMenu:
         self.font_normal = pygame.font.Font(None, int(48 * scale))
         
         btn_width = int(300 * scale)
-        btn_height = int(70 * scale)
-        spacing = int(85 * scale)
-        start_y = HEIGHT//2 - int(100 * scale)
+        btn_height = int(80 * scale)
         
-        self.play_btn = Button(WIDTH//2 - btn_width//2, start_y, btn_width, btn_height, "Play", SOFT_PURPLE, SOFT_PINK)
-        self.leaderboard_btn = Button(WIDTH//2 - btn_width//2, start_y + spacing, btn_width, btn_height, "🏆 Leaderboard", GOLD, SOFT_YELLOW)
-        self.shop_btn = Button(WIDTH//2 - btn_width//2, start_y + spacing * 2, btn_width, btn_height, "Shop", LIGHT_BLUE, MINT)
-        self.settings_btn = Button(WIDTH//2 - btn_width//2, start_y + spacing * 3, btn_width, btn_height, "⚙️ Settings", LAVENDER, PEACH)
-        self.quit_btn = Button(WIDTH//2 - btn_width//2, start_y + spacing * 4, btn_width, btn_height, "Quit", PEACH, SOFT_PINK)
+        self.play_btn = Button(WIDTH//2 - btn_width//2, HEIGHT//2 - int(50 * scale), btn_width, btn_height, "Play", SOFT_PURPLE, SOFT_PINK)
+        self.shop_btn = Button(WIDTH//2 - btn_width//2, HEIGHT//2 + int(50 * scale), btn_width, btn_height, "Shop", LIGHT_BLUE, MINT)
+        self.quit_btn = Button(WIDTH//2 - btn_width//2, HEIGHT//2 + int(150 * scale), btn_width, btn_height, "Quit", PEACH, SOFT_PINK)
         
         self.time = 0
 
@@ -526,12 +535,8 @@ class MainMenu:
         if event.type == pygame.MOUSEBUTTONDOWN:
             if self.play_btn.is_clicked(event.pos):
                 return 'game'
-            if self.leaderboard_btn.is_clicked(event.pos):
-                return 'leaderboard'
             if self.shop_btn.is_clicked(event.pos):
                 return 'shop'
-            if self.settings_btn.is_clicked(event.pos):
-                return 'settings'
             if self.quit_btn.is_clicked(event.pos):
                 return 'quit'
         return None
@@ -557,10 +562,7 @@ class MainMenu:
         screen.blit(high_score, (WIDTH - high_score_rect.width - int(40 * scale), int(40 * scale)))
         
         self.play_btn.draw(screen)
-        self.leaderboard_btn.draw(screen)
         self.shop_btn.draw(screen)
-        self.settings_btn.draw(screen)
-        self.quit_btn.draw(screen)
         self.quit_btn.draw(screen)
 
 class Settings:
@@ -573,16 +575,11 @@ class Settings:
         btn_size = int(200 * scale)
         self.back_btn = Button(int(40 * scale), int(40 * scale), btn_size, int(70 * scale), "← Back", SOFT_PURPLE, SOFT_PINK)
         
-        btn_width = int(350 * scale)
-        btn_height = int(70 * scale)
-        spacing = int(90 * scale)
-        start_y = HEIGHT//2 - int(150 * scale)
+        btn_width = int(400 * scale)
+        btn_height = int(80 * scale)
         
-        # Кнопки настроек
-        self.fullscreen_btn = Button(WIDTH//2 - btn_width//2, start_y, btn_width, btn_height, "", LIGHT_BLUE, MINT)
-        self.volume_down_btn = Button(WIDTH//2 - btn_width//2, start_y + spacing, int(60 * scale), btn_height, "◀", SOFT_PURPLE, SOFT_PINK)
-        self.volume_up_btn = Button(WIDTH//2 + btn_width//2 - int(60 * scale), start_y + spacing, int(60 * scale), btn_height, "▶", SOFT_PURPLE, SOFT_PINK)
-        self.difficulty_btn = Button(WIDTH//2 - btn_width//2, start_y + spacing * 2, btn_width, btn_height, "", LAVENDER, PEACH)
+        # Кнопка переключения полноэкранного режима
+        self.fullscreen_btn = Button(WIDTH//2 - btn_width//2, HEIGHT//2 - int(50 * scale), btn_width, btn_height, "", LIGHT_BLUE, MINT)
         
         self.time = 0
 
@@ -596,28 +593,11 @@ class Settings:
                 save_data.data['fullscreen'] = not save_data.data.get('fullscreen', False)
                 save_data.save()
                 create_screen()
-                return 'settings'
-            
-            # Громкость
-            if self.volume_down_btn.is_clicked(event.pos):
-                save_data.data['volume'] = max(0, save_data.data.get('volume', 70) - 10)
-                save_data.save()
-            
-            if self.volume_up_btn.is_clicked(event.pos):
-                save_data.data['volume'] = min(100, save_data.data.get('volume', 70) + 10)
-                save_data.save()
-            
-            # Сложность
-            if self.difficulty_btn.is_clicked(event.pos):
-                difficulties = ['Easy', 'Normal', 'Hard', 'Extreme']
-                current = save_data.data.get('difficulty', 'Normal')
-                current_idx = difficulties.index(current) if current in difficulties else 1
-                next_idx = (current_idx + 1) % len(difficulties)
-                save_data.data['difficulty'] = difficulties[next_idx]
-                save_data.save()
+                return 'settings'  # Пересоздаем настройки с новым разрешением
         
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_f:
+                # Быстрое переключение на F
                 save_data.data['fullscreen'] = not save_data.data.get('fullscreen', False)
                 save_data.save()
                 create_screen()
@@ -634,178 +614,37 @@ class Settings:
         
         scale = min(WIDTH/1280, HEIGHT/720)
         
-        title = self.font_title.render("⚙️ Settings", True, SOFT_YELLOW)
+        title = self.font_title.render("Settings", True, SOFT_YELLOW)
         title_rect = title.get_rect(center=(WIDTH//2, int(100 * scale)))
         screen.blit(title, title_rect)
         
         self.back_btn.draw(screen)
         
-        spacing = int(90 * scale)
-        start_y = HEIGHT//2 - int(150 * scale)
+        # Заголовок секции
+        section_title = self.font_normal.render("Display Mode", True, LAVENDER)
+        section_rect = section_title.get_rect(center=(WIDTH//2, HEIGHT//2 - int(150 * scale)))
+        screen.blit(section_title, section_rect)
         
-        # Display Mode
-        display_label = self.font_normal.render("Display Mode:", True, LAVENDER)
-        display_rect = display_label.get_rect(center=(WIDTH//2, start_y - int(35 * scale)))
-        screen.blit(display_label, display_rect)
-        
+        # Текущий режим
         is_fullscreen = save_data.data.get('fullscreen', False)
-        self.fullscreen_btn.text = "Fullscreen ✓" if is_fullscreen else "Windowed ✓"
+        mode_text = "Fullscreen Mode" if is_fullscreen else "Windowed Mode"
+        current_mode = self.font_small.render(f"Current: {mode_text}", True, MINT)
+        current_rect = current_mode.get_rect(center=(WIDTH//2, HEIGHT//2 - int(100 * scale)))
+        screen.blit(current_mode, current_rect)
+        
+        # Кнопка переключения
+        self.fullscreen_btn.text = "Switch to Windowed" if is_fullscreen else "Switch to Fullscreen"
         self.fullscreen_btn.draw(screen)
         
-        # Volume
-        volume_label = self.font_normal.render("Volume:", True, LAVENDER)
-        volume_rect = volume_label.get_rect(center=(WIDTH//2, start_y + spacing - int(35 * scale)))
-        screen.blit(volume_label, volume_rect)
+        # Подсказка
+        hint = self.font_small.render("Press F to toggle fullscreen", True, WHITE)
+        hint_rect = hint.get_rect(center=(WIDTH//2, HEIGHT//2 + int(80 * scale)))
+        screen.blit(hint, hint_rect)
         
-        volume = save_data.data.get('volume', 70)
-        volume_text = self.font_small.render(f"{volume}%", True, WHITE)
-        volume_text_rect = volume_text.get_rect(center=(WIDTH//2, start_y + spacing + int(35 * scale)))
-        screen.blit(volume_text, volume_text_rect)
-        
-        self.volume_down_btn.draw(screen)
-        self.volume_up_btn.draw(screen)
-        
-        # Полоса громкости
-        bar_width = int(200 * scale)
-        bar_height = int(10 * scale)
-        bar_x = WIDTH//2 - bar_width//2
-        bar_y = start_y + spacing + int(20 * scale)
-        pygame.draw.rect(screen, (50, 50, 50), (bar_x, bar_y, bar_width, bar_height), border_radius=5)
-        pygame.draw.rect(screen, MINT, (bar_x, bar_y, int(bar_width * volume / 100), bar_height), border_radius=5)
-        
-        # Difficulty
-        diff_label = self.font_normal.render("Difficulty:", True, LAVENDER)
-        diff_rect = diff_label.get_rect(center=(WIDTH//2, start_y + spacing * 2 - int(35 * scale)))
-        screen.blit(diff_label, diff_rect)
-        
-        difficulty = save_data.data.get('difficulty', 'Normal')
-        diff_colors = {'Easy': MINT, 'Normal': SOFT_YELLOW, 'Hard': (255, 150, 0), 'Extreme': RED}
-        diff_color = diff_colors.get(difficulty, WHITE)
-        
-        self.difficulty_btn.text = difficulty
-        self.difficulty_btn.color = diff_color
-        self.difficulty_btn.draw(screen)
-        
-        # Info
-        info = self.font_small.render(f"Resolution: {WIDTH}x{HEIGHT} • Press F for fullscreen", True, PEACH)
-        info_rect = info.get_rect(center=(WIDTH//2, HEIGHT - int(60 * scale)))
-        screen.blit(info, info_rect)
-
-class Leaderboard:
-    def __init__(self):
-        scale = min(WIDTH/1280, HEIGHT/720)
-        self.font_title = pygame.font.Font(None, int(72 * scale))
-        self.font_normal = pygame.font.Font(None, int(36 * scale))
-        self.font_small = pygame.font.Font(None, int(28 * scale))
-        
-        btn_size = int(200 * scale)
-        self.back_btn = Button(int(40 * scale), int(40 * scale), btn_size, int(70 * scale), "← Back", SOFT_PURPLE, SOFT_PINK)
-        self.time = 0
-    
-    def handle_event(self, event):
-        if event.type == pygame.MOUSEBUTTONDOWN:
-            if self.back_btn.is_clicked(event.pos):
-                return 'menu'
-        return None
-    
-    def update(self):
-        self.time += 1
-    
-    def draw(self):
-        draw_gradient_background()
-        draw_stars(self.time)
-        
-        scale = min(WIDTH/1280, HEIGHT/720)
-        
-        title = self.font_title.render("🏆 Leaderboard", True, GOLD)
-        title_rect = title.get_rect(center=(WIDTH//2, int(100 * scale)))
-        screen.blit(title, title_rect)
-        
-        self.back_btn.draw(screen)
-        
-        # Получаем топ 10 игр
-        leaderboard = sorted(save_data.data.get('leaderboard', []), key=lambda x: x['score'], reverse=True)[:10]
-        
-        if not leaderboard:
-            no_data = self.font_normal.render("No games played yet!", True, LAVENDER)
-            no_data_rect = no_data.get_rect(center=(WIDTH//2, HEIGHT//2))
-            screen.blit(no_data, no_data_rect)
-            
-            hint = self.font_small.render("Play some games to see your best scores here", True, WHITE)
-            hint_rect = hint.get_rect(center=(WIDTH//2, HEIGHT//2 + int(50 * scale)))
-            screen.blit(hint, hint_rect)
-        else:
-            # Заголовки таблицы
-            y_start = int(180 * scale)
-            headers_y = y_start
-            
-            rank_header = self.font_small.render("Rank", True, SOFT_YELLOW)
-            screen.blit(rank_header, (int(150 * scale), headers_y))
-            
-            score_header = self.font_small.render("Score", True, SOFT_YELLOW)
-            screen.blit(score_header, (int(300 * scale), headers_y))
-            
-            wave_header = self.font_small.render("Wave", True, SOFT_YELLOW)
-            screen.blit(wave_header, (int(500 * scale), headers_y))
-            
-            combo_header = self.font_small.render("Max Combo", True, SOFT_YELLOW)
-            screen.blit(combo_header, (int(680 * scale), headers_y))
-            
-            coins_header = self.font_small.render("Coins", True, SOFT_YELLOW)
-            screen.blit(coins_header, (int(950 * scale), headers_y))
-            
-            # Записи лидерборда
-            y_offset = y_start + int(50 * scale)
-            for i, entry in enumerate(leaderboard):
-                y_pos = y_offset + i * int(45 * scale)
-                
-                # Цвет для топ-3
-                if i == 0:
-                    color = GOLD
-                    medal = "🥇"
-                elif i == 1:
-                    color = (192, 192, 192)  # Silver
-                    medal = "🥈"
-                elif i == 2:
-                    color = (205, 127, 50)  # Bronze
-                    medal = "🥉"
-                else:
-                    color = WHITE
-                    medal = ""
-                
-                # Фон для записи
-                entry_bg = pygame.Surface((int(1000 * scale), int(40 * scale)), pygame.SRCALPHA)
-                entry_bg.fill((*SOFT_PURPLE, 50))
-                screen.blit(entry_bg, (int(120 * scale), y_pos - int(5 * scale)))
-                
-                # Данные
-                rank_text = self.font_small.render(f"{medal} #{i+1}", True, color)
-                screen.blit(rank_text, (int(150 * scale), y_pos))
-                
-                score_text = self.font_small.render(f"{entry['score']}", True, color)
-                screen.blit(score_text, (int(300 * scale), y_pos))
-                
-                wave_text = self.font_small.render(f"{entry.get('wave', 1)}", True, MINT)
-                screen.blit(wave_text, (int(500 * scale), y_pos))
-                
-                combo_text = self.font_small.render(f"x{entry.get('combo', 0)}", True, SOFT_PINK)
-                screen.blit(combo_text, (int(680 * scale), y_pos))
-                
-                coins_text = self.font_small.render(f"💰 {entry.get('coins', 0)}", True, GOLD)
-                screen.blit(coins_text, (int(950 * scale), y_pos))
-            
-            # Статистика
-            stats_y = HEIGHT - int(100 * scale)
-            total_games = save_data.data.get('total_games', 0)
-            best_score = save_data.data.get('high_score', 0)
-            best_combo = save_data.data.get('best_combo', 0)
-            
-            stats_text = self.font_small.render(
-                f"Total Games: {total_games} • Best Score: {best_score} • Best Combo: x{best_combo}",
-                True, LAVENDER
-            )
-            stats_rect = stats_text.get_rect(center=(WIDTH//2, stats_y))
-            screen.blit(stats_text, stats_rect)
+        # Информация о разрешении
+        res_info = self.font_small.render(f"Resolution: {WIDTH}x{HEIGHT}", True, PEACH)
+        res_rect = res_info.get_rect(center=(WIDTH//2, HEIGHT - int(100 * scale)))
+        screen.blit(res_info, res_rect)
 
 class Shop:
     def __init__(self):
@@ -1208,15 +1047,6 @@ class Game:
         self.wave = 1
         self.wave_timer = 0
         self.enemies_in_wave = 0
-        
-        # Применяем сложность
-        difficulty = save_data.data.get('difficulty', 'Normal')
-        if difficulty == 'Easy':
-            self.difficulty_multiplier = 0.7
-        elif difficulty == 'Hard':
-            self.difficulty_multiplier = 1.3
-        elif difficulty == 'Extreme':
-            self.difficulty_multiplier = 1.6
 
     def spawn_crystal(self):
         crystal = Crystal()
@@ -1234,7 +1064,13 @@ class Game:
         self.power_stars.add(power_star)
 
     def create_particles(self, x, y, color):
-        for _ in range(12):
+        # create fewer particles if perf mode or many particles present
+        count = 12
+        if save_data.data.get('perf_mode') or len(self.particles) > self.particle_limit // 2:
+            count = 6
+        for _ in range(count):
+            if len(self.particles) >= self.particle_limit:
+                break
             particle = Particle(x, y, color)
             self.all_sprites.add(particle)
             self.particles.add(particle)
@@ -1249,8 +1085,10 @@ class Game:
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
                 # ИЗМЕНЕНО: ESC всегда кидает в меню
-                if not self.game_over:
-                    self.save_game_stats()
+                save_data.data['coins'] += self.coins_earned
+                if self.score > save_data.data['high_score']:
+                    save_data.data['high_score'] = self.score
+                save_data.save()
                 return 'menu'
             
             if event.key == pygame.K_p and self.countdown <= 0 and not self.game_over:
@@ -1266,34 +1104,6 @@ class Game:
                 self.auto_shoot = False
         
         return None
-
-    def save_game_stats(self):
-        """НОВОЕ: Сохранение статистики игры"""
-        save_data.data['coins'] += self.coins_earned
-        save_data.data['total_coins'] += self.coins_earned
-        save_data.data['total_games'] += 1
-        save_data.data['best_combo'] = max(save_data.data.get('best_combo', 0), self.max_combo)
-        
-        if self.score > save_data.data['high_score']:
-            save_data.data['high_score'] = self.score
-        
-        # Добавляем игру в лидерборд
-        game_record = {
-            'score': self.score,
-            'wave': self.wave,
-            'combo': self.max_combo,
-            'coins': self.coins_earned
-        }
-        
-        # Добавляем в лидерборд
-        if 'leaderboard' not in save_data.data:
-            save_data.data['leaderboard'] = []
-        save_data.data['leaderboard'].append(game_record)
-        
-        # Сортируем и храним только топ 100
-        save_data.data['leaderboard'] = sorted(save_data.data['leaderboard'], key=lambda x: x['score'], reverse=True)[:100]
-        
-        save_data.save()
 
     def update(self):
         # Отсчет перед стартом
@@ -1334,20 +1144,24 @@ class Game:
             # НОВОЕ: Увеличиваем множитель сложности
             self.difficulty_multiplier += 0.1
         
-        # Автоматическая стрельба
+        # Автоматическая стрельба — ограничение количества пуль для производительности
         if self.auto_shoot:
-            bullets = self.player.shoot()
-            for bullet in bullets:
-                self.all_sprites.add(bullet)
-                self.bullets.add(bullet)
-        
+            if len(self.bullets) < self.max_bullets:
+                bullets = self.player.shoot()
+                for bullet in bullets:
+                    if len(self.bullets) >= self.max_bullets:
+                        break
+                    self.all_sprites.add(bullet)
+                    self.bullets.add(bullet)
+
         # Спавн кристаллов
         if self.time_played % self.crystal_spawn_rate == 0:
             self.spawn_crystal()
 
         # Спавн астероидов (больше в зависимости от волны)
         if self.time_played % self.asteroid_spawn_rate == 0:
-            self.spawn_asteroid()
+            if not save_data.data.get('perf_mode') and len(self.all_sprites) < self.sprite_limit:
+                self.spawn_asteroid()
             # ИЗМЕНЕНО: Больше астероидов даже на ранних волнах
             if self.wave >= 2 and random.random() > 0.3:  # было >= 3 и > 0.5
                 self.spawn_asteroid()
@@ -1356,7 +1170,8 @@ class Game:
         
         # НОВОЕ: Спавн метеоров
         if self.time_played % self.meteor_spawn_rate == 0:
-            self.spawn_meteor()
+            if not save_data.data.get('perf_mode') and len(self.all_sprites) < self.sprite_limit:
+                self.spawn_meteor()
             # Больше метеоров на высоких волнах
             if self.wave >= 5 and random.random() > 0.6:
                 self.spawn_meteor()
@@ -1437,7 +1252,10 @@ class Game:
             # ИЗМЕНЕНО: Больше урона (было 25)
             if self.player.take_damage(35):
                 self.game_over = True
-                self.save_game_stats()
+                save_data.data['coins'] += self.coins_earned
+                if self.score > save_data.data['high_score']:
+                    save_data.data['high_score'] = self.score
+                save_data.save()
             self.create_particles(asteroid.rect.centerx, asteroid.rect.centery, (255, 0, 0))
             # НОВОЕ: Сбрасываем комбо при получении урона
             self.combo = 0
@@ -1449,7 +1267,10 @@ class Game:
             damage = int(40 * self.difficulty_multiplier)
             if self.player.take_damage(damage):
                 self.game_over = True
-                self.save_game_stats()
+                save_data.data['coins'] += self.coins_earned
+                if self.score > save_data.data['high_score']:
+                    save_data.data['high_score'] = self.score
+                save_data.save()
             # УЛУЧШЕНО: Огненный взрыв
             for _ in range(40):
                 particle_color = (255, random.randint(50, 200), 0)
@@ -1475,7 +1296,13 @@ class Game:
     def draw(self):
         draw_gradient_background()
         draw_stars(self.time_played)
-        
+        # FPS display
+        try:
+            fps_text = FPS_FONT.render(f"FPS: {int(clock.get_fps())}", True, WHITE)
+            screen.blit(fps_text, (10, 10))
+        except Exception:
+            pass
+
         # Эффект свечения для активных способностей
         if self.player.active_powers:
             overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
@@ -1643,14 +1470,11 @@ class Game:
             screen.blit(restart_text, restart_rect)
 
 def main():
-    global WIDTH, HEIGHT, stars
-    
+    global WIDTH, HEIGHT, stars, GRADIENT_SURFACE, FPS_FONT, STAR_COUNT
     state = 'menu'
     menu = MainMenu()
     shop = None
     game = None
-    settings = None
-    leaderboard = None
 
     running = True
     while running:
@@ -1659,19 +1483,44 @@ def main():
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
-            
-            # Обработка изменения размера окна
+                break
+
+            # Глобально: ESC всегда возвращает в меню
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                # Если сейчас игра — сохранение прогресса как при выходе в меню
+                if state == 'game' and game is not None:
+                    try:
+                        save_data.data['coins'] += getattr(game, 'coins_earned', 0)
+                        if getattr(game, 'score', 0) > save_data.data.get('high_score', 0):
+                            save_data.data['high_score'] = game.score
+                        save_data.save()
+                    except Exception:
+                        pass
+                state = 'menu'
+                menu = MainMenu()
+                shop = None
+                game = None
+                continue
+
             if event.type == pygame.VIDEORESIZE:
                 WIDTH, HEIGHT = event.w, event.h
-                stars = [(random.randint(0, WIDTH), random.randint(0, HEIGHT), random.uniform(0.5, 2)) for _ in range(200)]
+                # regenerate stars and gradient surface on resize
+                STAR_COUNT = max(60, min(240, STAR_COUNT))
+                stars[:] = [(random.randint(0, WIDTH), random.randint(0, HEIGHT), random.uniform(0.5, 2)) for _ in range(STAR_COUNT)]
+                GRADIENT_SURFACE = pygame.Surface((WIDTH, HEIGHT))
+                for y in range(HEIGHT):
+                    ratio = y / HEIGHT
+                    r = int(DEEP_BLUE[0] + (SOFT_PURPLE[0] - DEEP_BLUE[0]) * ratio)
+                    g = int(DEEP_BLUE[1] + (SOFT_PURPLE[1] - DEEP_BLUE[1]) * ratio)
+                    b = int(DEEP_BLUE[2] + (SOFT_PURPLE[2] - DEEP_BLUE[2]) * ratio)
+                    pygame.draw.line(GRADIENT_SURFACE, (r, g, b), (0, y), (WIDTH, y))
+                # recreate UI objects to match new sizes
                 if state == 'menu':
                     menu = MainMenu()
                 elif state == 'shop':
                     shop = Shop()
-                elif state == 'settings':
-                    settings = Settings()
-                elif state == 'leaderboard':
-                    leaderboard = Leaderboard()
+                elif state == 'game':
+                    game = Game()
             
             if state == 'menu':
                 result = menu.handle_event(event)
@@ -1681,63 +1530,33 @@ def main():
                 elif result == 'shop':
                     shop = Shop()
                     state = 'shop'
-                elif result == 'settings':
-                    settings = Settings()
-                    state = 'settings'
-                elif result == 'leaderboard':
-                    leaderboard = Leaderboard()
-                    state = 'leaderboard'
                 elif result == 'quit':
                     running = False
             
-            elif state == 'shop':
+            elif state == 'shop' and shop is not None:
                 result = shop.handle_event(event)
                 if result == 'menu':
                     menu = MainMenu()
                     state = 'menu'
             
-            elif state == 'settings':
-                result = settings.handle_event(event)
-                if result == 'menu':
-                    menu = MainMenu()
-                    state = 'menu'
-                elif result == 'settings':
-                    settings = Settings()
-            
-            elif state == 'leaderboard':
-                result = leaderboard.handle_event(event)
-                if result == 'menu':
-                    menu = MainMenu()
-                    state = 'menu'
-            
-            elif state == 'game':
+            elif state == 'game' and game is not None:
                 result = game.handle_event(event)
                 if result == 'menu':
                     menu = MainMenu()
                     state = 'menu'
         
-        # Обновление
         if state == 'menu':
             menu.update()
-        elif state == 'shop':
+        elif state == 'shop' and shop is not None:
             shop.update()
-        elif state == 'settings':
-            settings.update()
-        elif state == 'leaderboard':
-            leaderboard.update()
-        elif state == 'game':
+        elif state == 'game' and game is not None:
             game.update()
         
-        # Отрисовка
         if state == 'menu':
             menu.draw()
-        elif state == 'shop':
+        elif state == 'shop' and shop is not None:
             shop.draw()
-        elif state == 'settings':
-            settings.draw()
-        elif state == 'leaderboard':
-            leaderboard.draw()
-        elif state == 'game':
+        elif state == 'game' and game is not None:
             game.draw()
         
         pygame.display.flip()
