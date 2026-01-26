@@ -28,7 +28,7 @@ WIDTH, HEIGHT = 1280, 720  # Стандартное разрешение по у
 
 # FPS ниже для веба чтобы не зависало
 if IS_WEB:
-    FPS = 30
+    FPS = 45  # Увеличили с 30 до 45 для плавности
 else:
     FPS = 60
 
@@ -2062,9 +2062,9 @@ class Game:
         
         # Performance caps - меньше для веба
         if IS_WEB:
-            self.max_bullets = 30
-            self.particle_limit = 30
-            self.sprite_limit = 150
+            self.max_bullets = 20
+            self.particle_limit = 15
+            self.sprite_limit = 100
         else:
             self.max_bullets = 120
             self.particle_limit = 400
@@ -2076,7 +2076,7 @@ class Game:
         self.all_sprites.add(self.player)
         
         # Облака - меньше для веба
-        cloud_count = 3 if IS_WEB else 10
+        cloud_count = 1 if IS_WEB else 10
         for _ in range(cloud_count):
             cloud = Cloud()
             self.all_sprites.add(cloud)
@@ -2084,15 +2084,28 @@ class Game:
         
         self.score = 0
         self.coins_earned = 0
-        self.crystal_spawn_rate = 60
-        self.asteroid_spawn_rate = 80
-        self.meteor_spawn_rate = 150
-        self.power_star_spawn_rate = 500
-        self.health_pickup_spawn_rate = 800
-        self.mega_bomb_spawn_rate = 1200  # Редко
-        self.coin_spawn_rate = 400
-        self.ufo_spawn_rate = 600
-        self.barrel_spawn_rate = 900
+        
+        # Для веба реже спавним объекты
+        if IS_WEB:
+            self.crystal_spawn_rate = 90
+            self.asteroid_spawn_rate = 120
+            self.meteor_spawn_rate = 250
+            self.power_star_spawn_rate = 700
+            self.health_pickup_spawn_rate = 1000
+            self.mega_bomb_spawn_rate = 1500
+            self.coin_spawn_rate = 600
+            self.ufo_spawn_rate = 900
+            self.barrel_spawn_rate = 1200
+        else:
+            self.crystal_spawn_rate = 60
+            self.asteroid_spawn_rate = 80
+            self.meteor_spawn_rate = 150
+            self.power_star_spawn_rate = 500
+            self.health_pickup_spawn_rate = 800
+            self.mega_bomb_spawn_rate = 1200
+            self.coin_spawn_rate = 400
+            self.ufo_spawn_rate = 600
+            self.barrel_spawn_rate = 900
         
         self.difficulty_multiplier = 1.0
         self.meteor_spawn_increase = 0
