@@ -2943,6 +2943,7 @@ async def main():
 
     running = True
     while running:
+        await asyncio.sleep(0)  # Важно для браузера - в начале цикла
         clock.tick(FPS)
         
         for event in pygame.event.get():
@@ -3033,9 +3034,9 @@ async def main():
             game.draw()
         
         pygame.display.flip()
-        await asyncio.sleep(0)  # Для Pygbag - отдаем управление браузеру
 
     pygame.quit()
 
+# Pygbag требует asyncio.run для веба
 if __name__ == "__main__":
     asyncio.run(main())
