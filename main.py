@@ -2171,16 +2171,19 @@ class Game:
 
     def trigger_barrel_explosion(self, x, y, radius=100):
         """Взрыв бочки - наносит урон всем врагам в радиусе"""
-        # Визуальный эффект
-        for _ in range(30):
-            angle = random.uniform(0, math.pi * 2)
-            dist = random.uniform(10, radius)
-            px = x + math.cos(angle) * dist
-            py = y + math.sin(angle) * dist
-            color = random.choice([(255, 100, 0), (255, 200, 0), (255, 50, 0)])
-            particle = Particle(px, py, color)
-            self.all_sprites.add(particle)
-            self.particles.add(particle)
+        # Визуальный эффект - упрощенный для веба
+        if IS_WEB:
+            self.create_particles(x, y, (255, 150, 0))
+        else:
+            for _ in range(30):
+                angle = random.uniform(0, math.pi * 2)
+                dist = random.uniform(10, radius)
+                px = x + math.cos(angle) * dist
+                py = y + math.sin(angle) * dist
+                color = random.choice([(255, 100, 0), (255, 200, 0), (255, 50, 0)])
+                particle = Particle(px, py, color)
+                self.all_sprites.add(particle)
+                self.particles.add(particle)
         
         # Урон врагам
         for asteroid in list(self.asteroids):
@@ -2232,11 +2235,14 @@ class Game:
         
         # Уничтожаем метеоры
         for meteor in list(self.meteors):
-            for _ in range(15):
-                particle_color = (255, random.randint(100, 255), 0)
-                particle = Particle(meteor.rect.centerx, meteor.rect.centery, particle_color)
-                self.all_sprites.add(particle)
-                self.particles.add(particle)
+            if IS_WEB:
+                self.create_particles(meteor.rect.centerx, meteor.rect.centery, (255, 150, 0))
+            else:
+                for _ in range(15):
+                    particle_color = (255, random.randint(100, 255), 0)
+                    particle = Particle(meteor.rect.centerx, meteor.rect.centery, particle_color)
+                    self.all_sprites.add(particle)
+                    self.particles.add(particle)
             total_score += 35
             total_coins += 2
             meteor.kill()
@@ -2245,29 +2251,39 @@ class Game:
         self.coins_earned += total_coins
         self.kills += len(self.asteroids) + len(self.meteors)
         
-        # Эпичный эффект взрыва на весь экран
-        for _ in range(100):
-            x = random.randint(0, WIDTH)
-            y = random.randint(0, HEIGHT)
-            color = random.choice([(255, 200, 0), (255, 100, 0), (255, 255, 100), (255, 0, 100)])
-            particle = Particle(x, y, color)
-            self.all_sprites.add(particle)
-            self.particles.add(particle)
+        # Эпичный эффект взрыва на весь экран - упрощенный для веба
+        if IS_WEB:
+            for _ in range(5):
+                x = random.randint(0, WIDTH)
+                y = random.randint(0, HEIGHT)
+                color = (255, 200, 0)
+                self.create_particles(x, y, color)
+        else:
+            for _ in range(100):
+                x = random.randint(0, WIDTH)
+                y = random.randint(0, HEIGHT)
+                color = random.choice([(255, 200, 0), (255, 100, 0), (255, 255, 100), (255, 0, 100)])
+                particle = Particle(x, y, color)
+                self.all_sprites.add(particle)
+                self.particles.add(particle)
 
     def create_plasma_explosion(self, x, y):
         """Плазменный взрыв - наносит урон всем врагам в радиусе"""
         explosion_radius = 80
         
-        # Визуальный эффект
-        for _ in range(25):
-            angle = random.uniform(0, math.pi * 2)
-            dist = random.uniform(10, explosion_radius)
-            px = x + math.cos(angle) * dist
-            py = y + math.sin(angle) * dist
-            color = random.choice([(255, 0, 255), (255, 100, 255), (200, 0, 200), (255, 150, 255)])
-            particle = Particle(px, py, color)
-            self.all_sprites.add(particle)
-            self.particles.add(particle)
+        # Визуальный эффект - упрощенный для веба
+        if IS_WEB:
+            self.create_particles(x, y, (255, 0, 255))
+        else:
+            for _ in range(25):
+                angle = random.uniform(0, math.pi * 2)
+                dist = random.uniform(10, explosion_radius)
+                px = x + math.cos(angle) * dist
+                py = y + math.sin(angle) * dist
+                color = random.choice([(255, 0, 255), (255, 100, 255), (200, 0, 200), (255, 150, 255)])
+                particle = Particle(px, py, color)
+                self.all_sprites.add(particle)
+                self.particles.add(particle)
         
         # Наносим урон всем врагам в радиусе
         for asteroid in list(self.asteroids):
@@ -2298,6 +2314,18 @@ class Game:
             self.boss_active = True
 
     def create_particles(self, x, y, color):
+        # Для веба - минимум частиц
+        if IS_WEB:
+            if len(self.particles) >= self.particle_limit:
+                return
+            try:
+                particle = Particle(x, y, color)
+                self.all_sprites.add(particle)
+                self.particles.add(particle)
+            except:
+                pass
+            return
+        
         # create fewer particles if perf mode or many particles present
         count = 12
         if save_data.data.get('perf_mode') or len(self.particles) > self.particle_limit // 2:
@@ -2346,6 +2374,16 @@ class Game:
         return None
 
     def update(self):
+        # Для веба - оборачиваем всё в try-except чтобы не вылетать
+        if IS_WEB:
+            try:
+                self._update_internal()
+            except Exception as e:
+                print(f"Update error: {e}")
+        else:
+            self._update_internal()
+    
+    def _update_internal(self):
         # Отсчет перед стартом
         if self.countdown > 0:
             self.countdown_timer -= 1
@@ -2568,15 +2606,19 @@ class Game:
                     if random.random() < 0.25:
                         self.spawn_coin(meteor.rect.centerx, meteor.rect.centery, 5)
                     
-                    for _ in range(30):
-                        particle_color = random.choice([
-                            (255, random.randint(100, 200), 0),
-                            (255, random.randint(150, 255), 0),
-                            (255, 255, random.randint(100, 200))
-                        ])
-                        particle = Particle(meteor.rect.centerx, meteor.rect.centery, particle_color)
-                        self.all_sprites.add(particle)
-                        self.particles.add(particle)
+                    # Для веба - минимум частиц
+                    if IS_WEB:
+                        self.create_particles(meteor.rect.centerx, meteor.rect.centery, (255, 150, 0))
+                    else:
+                        for _ in range(30):
+                            particle_color = random.choice([
+                                (255, random.randint(100, 200), 0),
+                                (255, random.randint(150, 255), 0),
+                                (255, 255, random.randint(100, 200))
+                            ])
+                            particle = Particle(meteor.rect.centerx, meteor.rect.centery, particle_color)
+                            self.all_sprites.add(particle)
+                            self.particles.add(particle)
                     meteor.kill()
 
         # Столкновения игрока с астероидами
@@ -2605,12 +2647,15 @@ class Game:
                 if self.score > save_data.data['high_score']:
                     save_data.data['high_score'] = self.score
                 save_data.save()
-            # Огненный взрыв
-            for _ in range(40):
-                particle_color = (255, random.randint(50, 200), 0)
-                particle = Particle(meteor.rect.centerx, meteor.rect.centery, particle_color)
-                self.all_sprites.add(particle)
-                self.particles.add(particle)
+            # Огненный взрыв - упрощенный для веба
+            if IS_WEB:
+                self.create_particles(meteor.rect.centerx, meteor.rect.centery, (255, 100, 0))
+            else:
+                for _ in range(40):
+                    particle_color = (255, random.randint(50, 200), 0)
+                    particle = Particle(meteor.rect.centerx, meteor.rect.centery, particle_color)
+                    self.all_sprites.add(particle)
+                    self.particles.add(particle)
             self.combo = 0
             self.combo_timer = 0
             # Сильные эффекты урона
