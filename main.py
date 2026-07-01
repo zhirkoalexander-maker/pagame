@@ -45,6 +45,113 @@ GOLD = (255, 215, 0)
 RED = (255, 0, 0)
 GREEN = (0, 255, 0)
 
+CRYSTAL_TYPES = {
+    'pink': {
+        'name': 'Pink Crystal',
+        'color': SOFT_PINK,
+        'pickup': {'score': 6, 'coins': 1, 'heal': 0},
+        'shot': {'score': 15, 'coins': 1, 'heal': 0, 'combo_bonus': 0},
+        'help_lines': ['Bright pink glow', 'Balanced score + 1 coin'],
+    },
+    'yellow': {
+        'name': 'Yellow Crystal',
+        'color': SOFT_YELLOW,
+        'pickup': {'score': 5, 'coins': 2, 'heal': 0},
+        'shot': {'score': 13, 'coins': 3, 'heal': 0, 'combo_bonus': 0},
+        'help_lines': ['Warm gold glow', 'Best for coins'],
+    },
+    'blue': {
+        'name': 'Blue Crystal',
+        'color': LIGHT_BLUE,
+        'pickup': {'score': 10, 'coins': 1, 'heal': 0},
+        'shot': {'score': 20, 'coins': 1, 'heal': 0, 'combo_bonus': 0},
+        'help_lines': ['Cool blue glow', 'Best for score'],
+    },
+    'mint': {
+        'name': 'Mint Crystal',
+        'color': MINT,
+        'pickup': {'score': 4, 'coins': 1, 'heal': 10},
+        'shot': {'score': 10, 'coins': 1, 'heal': 0, 'combo_bonus': 0},
+        'help_lines': ['Soft green glow', 'Restores a little HP'],
+    },
+    'peach': {
+        'name': 'Peach Crystal',
+        'color': PEACH,
+        'pickup': {'score': 6, 'coins': 1, 'heal': 0},
+        'shot': {'score': 14, 'coins': 1, 'heal': 0, 'combo_bonus': 4},
+        'help_lines': ['Peach-orange glow', 'Best for combo play'],
+    },
+    'lavender': {
+        'name': 'Lavender Crystal',
+        'color': LAVENDER,
+        'pickup': {'score': 8, 'coins': 2, 'heal': 5},
+        'shot': {'score': 18, 'coins': 2, 'heal': 0, 'combo_bonus': 2},
+        'help_lines': ['Pale violet glow', 'A little of everything'],
+    },
+}
+
+HELP_POWERUP_COPY = {
+    'shield': 'Shield - Ignore damage for a short burst',
+    'rapid_fire': 'Rapid Fire - Fire much faster',
+    'double_damage': 'Double Damage - Your shots deal x2 damage',
+    'speed': 'Speed Boost - Move faster',
+    'magnet': 'Magnet - Pull in crystals and coins',
+    'time_slow': 'Time Slow - Slow enemies and enemy bullets',
+    'multi_shot': 'Multi Shot - Add side bullets',
+}
+
+HELP_SECTION_COLORS = {
+    'CONTROLS': LIGHT_BLUE,
+    'COLLECT': SOFT_YELLOW,
+    'THREATS': SOFT_PINK,
+    'POWER-UPS': MINT,
+    'CRYSTAL GUIDE': LAVENDER,
+    'SHIPS': PEACH,
+}
+
+
+def build_help_sections():
+    crystal_lines = []
+    for crystal_data in CRYSTAL_TYPES.values():
+        look_line, reward_line = crystal_data['help_lines']
+        crystal_lines.append(f"{crystal_data['name']} - {look_line}; {reward_line}")
+
+    return [
+        ('CONTROLS', [
+            'A D or arrow keys to drift',
+            'Hold SPACE to keep firing',
+            'P pauses the run',
+            'ESC backs out',
+        ]),
+        ('COLLECT', [
+            'Crystal color decides the reward',
+            'Coins fund new ships',
+            'Health packs patch mistakes',
+            'Mega bombs clear the screen',
+        ]),
+        ('THREATS', [
+            'Asteroids are the baseline hazard',
+            'Meteors hit harder and move faster',
+            'UFOs shoot back and drop coins',
+            'Barrels punish clustered enemies',
+        ]),
+        ('POWER-UPS', list(HELP_POWERUP_COPY.values())),
+        ('CRYSTAL GUIDE', crystal_lines),
+        ('SHIPS', [
+            'Basic - steady and forgiving',
+            'Rapid / Power - faster fire or triple shot',
+            'Tank - slow, but much tougher',
+            'Sniper / Ghost - precise or piercing play',
+            'Burst / Laser / Plasma / Ninja - specialist weapons',
+        ]),
+    ]
+
+
+def apply_reward_to_player(player, reward_data):
+    heal_amount = reward_data.get('heal', 0)
+    if heal_amount > 0:
+        player.health = min(player.max_health, player.health + heal_amount)
+
 # Определение скинов с уникальными способностями
 SKINS = {
     'default': {
@@ -698,13 +805,17 @@ class ShurikenBullet(pygame.sprite.Sprite):
 
 class Crystal(pygame.sprite.Sprite):
     """Красивые светящиеся кристаллы"""
-    def __init__(self):
+    def __init__(self, crystal_type_id=None):
         super().__init__()
+        if crystal_type_id is None:
+            crystal_type_id = random.choice(list(CRYSTAL_TYPES.keys()))
+        self.crystal_type_id = crystal_type_id
+        self.crystal_data = CRYSTAL_TYPES[crystal_type_id]
         base_size = random.randint(20, 35)
         self.size = int(base_size * min(WIDTH/1280, HEIGHT/720))
         self.glow_size = self.size + 20
         self.image = pygame.Surface((self.glow_size, self.glow_size), pygame.SRCALPHA)
-        self.color = random.choice([SOFT_PINK, SOFT_YELLOW, MINT, PEACH, LIGHT_BLUE, LAVENDER])
+        self.color = self.crystal_data['color']
         self.rotation = random.uniform(0, 360)
         self.rotation_speed = random.uniform(-3, 3)
         self.pulse = random.uniform(0, math.pi * 2)
@@ -1206,68 +1317,22 @@ class MainMenu:
         screen.blit(overlay, (0, 0))
         
         # Инструкции - собираем весь контент
-        sections = [
-            ("🎮 CONTROLS", [
-                "← → or A D - Move left/right",
-                "SPACE - Hold to shoot",
-                "P - Pause game",
-                "ESC - Return to menu",
-            ]),
-            ("🎯 GAMEPLAY", [
-                "💎 Collect crystals for points and coins",
-                "🪨 Destroy asteroids and meteors",
-                "🛸 UFOs shoot at you - dodge their bullets!",
-                "🛢️ Shoot barrels for chain explosions",
-                "⭐ Collect power-ups for abilities",
-                "❤️ Collect health packs to heal",
-                "💣 Mega bombs destroy all enemies!",
-                "💰 Coins let you buy new ships",
-            ]),
-            ("⚡ POWER-UPS", [
-                "🛡️ Shield - Invincibility",
-                "🔥 Rapid Fire - Shoot faster",
-                "💥 Double Damage - x2 damage",
-                "⚡ Speed Boost - Move faster",
-                "🧲 Magnet - Attract items",
-                "⏱️ Time Slow - Slow down enemies",
-                "🎯 Multi Shot - Extra side bullets",
-            ]),
-            ("🚀 SHIPS", [
-                "Basic - Standard ship (80 HP)",
-                "Rapid - Shoots 2x faster (60 HP)",
-                "Power - Triple shot (70 HP)",
-                "Rainbow - Colorful bullets (80 HP)",
-                "Tank - More health (120 HP)",
-                "Sniper - Fast bullets (50 HP)",
-                "Ghost - Bullets pass through (65 HP)",
-                "Burst - 5 bullets at once (60 HP)",
-                "Laser - Piercing laser beam (55 HP)",
-                "Plasma - Exploding shots (70 HP)",
-                "Ninja - Bouncing shurikens (60 HP)",
-            ]),
-            ("⚠️ ENEMIES", [
-                "🪨 Asteroids - Basic enemy, 3 HP",
-                "☄️ Meteors - Fast & fiery, 2 HP, more damage",
-                "🛸 UFOs - Shoot at you! 4 HP, drops coins",
-                "👾 Bosses - Appear every 5 waves",
-            ]),
-            ("💡 TIPS", [
-                "🔥 Build combos for bonus points!",
-                "⚠️ Meteors deal more damage than asteroids",
-                "🌊 Waves get harder every 30 seconds",
-                "🏆 Complete achievements for glory!",
-                "🛢️ Use barrels to clear groups of enemies",
-                "⏱️ Time Slow also slows enemy bullets",
-                "💰 UFOs drop lots of coins when destroyed",
-            ]),
-        ]
-        
+        sections = build_help_sections()
+
+        card_margin_x = int(48 * scale)
+        card_width = WIDTH - card_margin_x * 2 - int(28 * scale)
+        card_top_padding = int(18 * scale)
+        card_bottom_gap = int(18 * scale)
+        title_gap = int(36 * scale)
+        item_gap = int(28 * scale)
+
         # Считаем общую высоту контента
-        content_height = int(20 * scale)  # Начальный отступ
+        content_height = int(24 * scale)
         for section_title, items in sections:
-            content_height += int(45 * scale)  # Заголовок секции
-            content_height += len(items) * int(30 * scale)  # Пункты
-            content_height += int(20 * scale)  # Отступ после секции
+            card_height = card_top_padding + title_gap + len(items) * item_gap + int(18 * scale)
+            if section_title == 'CRYSTAL GUIDE':
+                card_height += int(6 * scale)
+            content_height += card_height + card_bottom_gap
         
         # Область просмотра
         header_height = int(80 * scale)
@@ -1279,23 +1344,50 @@ class MainMenu:
         
         # Создаем поверхность для контента
         content_surface = pygame.Surface((WIDTH, content_height), pygame.SRCALPHA)
-        
+
         # Рисуем контент на поверхности
-        y = int(20 * scale)
-        
+        y = int(24 * scale)
+
         for section_title, items in sections:
-            # Заголовок секции
-            section_text = self.font_normal.render(section_title, True, GOLD)
-            content_surface.blit(section_text, (int(60 * scale), y))
-            y += int(45 * scale)
-            
-            # Пункты
-            for item in items:
+            accent_color = HELP_SECTION_COLORS.get(section_title, LIGHT_BLUE)
+            card_height = card_top_padding + title_gap + len(items) * item_gap + int(18 * scale)
+            if section_title == 'CRYSTAL GUIDE':
+                card_height += int(6 * scale)
+
+            card_rect = pygame.Rect(card_margin_x, y, card_width, card_height)
+            pygame.draw.rect(content_surface, (18, 22, 46, 220), card_rect, border_radius=18)
+            pygame.draw.rect(content_surface, (*accent_color, 120), card_rect, 2, border_radius=18)
+
+            accent_rect = pygame.Rect(card_rect.x + int(14 * scale), card_rect.y + int(14 * scale), int(8 * scale), card_rect.height - int(28 * scale))
+            pygame.draw.rect(content_surface, accent_color, accent_rect, border_radius=6)
+
+            section_text = self.font_normal.render(section_title, True, accent_color)
+            content_surface.blit(section_text, (card_rect.x + int(34 * scale), card_rect.y + int(14 * scale)))
+
+            line_y = card_rect.y + card_top_padding + title_gap
+            for index, item in enumerate(items):
+                text_x = card_rect.x + int(42 * scale)
+
+                if section_title == 'CRYSTAL GUIDE':
+                    crystal_id = list(CRYSTAL_TYPES.keys())[index]
+                    crystal_color = CRYSTAL_TYPES[crystal_id]['color']
+                    swatch_center = (card_rect.x + int(28 * scale), line_y + int(11 * scale))
+                    swatch_radius = max(5, int(7 * scale))
+                    pygame.draw.circle(content_surface, crystal_color, swatch_center, swatch_radius)
+                    pygame.draw.circle(content_surface, WHITE, swatch_center, swatch_radius, 1)
+                elif section_title == 'POWER-UPS':
+                    badge_rect = pygame.Rect(card_rect.x + int(20 * scale), line_y - int(2 * scale), int(24 * scale), int(18 * scale))
+                    pygame.draw.rect(content_surface, (*accent_color, 140), badge_rect, border_radius=8)
+                    pygame.draw.rect(content_surface, WHITE, badge_rect, 1, border_radius=8)
+                else:
+                    dot_center = (card_rect.x + int(28 * scale), line_y + int(10 * scale))
+                    pygame.draw.circle(content_surface, accent_color, dot_center, max(3, int(4 * scale)))
+
                 item_text = self.font_small.render(item, True, WHITE)
-                content_surface.blit(item_text, (int(80 * scale), y))
-                y += int(30 * scale)
-            
-            y += int(20 * scale)
+                content_surface.blit(item_text, (text_x, line_y - int(4 * scale)))
+                line_y += item_gap
+
+            y += card_height + card_bottom_gap
         
         # Область отсечения для контента
         clip_rect = pygame.Rect(0, header_height, WIDTH, view_height)
@@ -1329,7 +1421,7 @@ class MainMenu:
         footer_bg.fill((20, 20, 40, 250))
         screen.blit(footer_bg, (0, HEIGHT - footer_height))
         
-        hint = self.font_small.render("Scroll with mouse wheel • Click ✕ or ESC to close", True, LAVENDER)
+        hint = self.font_small.render("Wheel to scroll • ESC or ✕ closes", True, LAVENDER)
         hint_rect = hint.get_rect(center=(WIDTH//2, HEIGHT - int(35 * scale)))
         screen.blit(hint, hint_rect)
         
@@ -1722,13 +1814,13 @@ class Meteor(pygame.sprite.Sprite):
 class PowerStar(pygame.sprite.Sprite):
     """Звездочки с временными способностями"""
     POWER_TYPES = {
-        'speed': {'name': 'Speed Boost', 'color': (0, 255, 255), 'icon': '⚡', 'duration': 360},
-        'rapid_fire': {'name': 'Rapid Fire', 'color': (255, 100, 0), 'icon': '🔥', 'duration': 480},
-        'shield': {'name': 'Shield', 'color': (100, 200, 255), 'icon': '🛡️', 'duration': 300},
-        'double_damage': {'name': 'Double Damage', 'color': (255, 0, 100), 'icon': '💥', 'duration': 420},
-        'magnet': {'name': 'Magnet', 'color': (255, 215, 0), 'icon': '🧲', 'duration': 400},
-        'time_slow': {'name': 'Time Slow', 'color': (200, 100, 255), 'icon': '⏱️', 'duration': 300},
-        'multi_shot': {'name': 'Multi Shot', 'color': (100, 255, 100), 'icon': '🎯', 'duration': 350},
+        'speed': {'name': 'Speed Boost', 'color': (0, 255, 255), 'icon': '⚡', 'badge': 'SP', 'duration': 360},
+        'rapid_fire': {'name': 'Rapid Fire', 'color': (255, 100, 0), 'icon': '🔥', 'badge': 'RF', 'duration': 480},
+        'shield': {'name': 'Shield', 'color': (100, 200, 255), 'icon': '🛡️', 'badge': 'SH', 'duration': 300},
+        'double_damage': {'name': 'Double Damage', 'color': (255, 0, 100), 'icon': '💥', 'badge': '2X', 'duration': 420},
+        'magnet': {'name': 'Magnet', 'color': (255, 215, 0), 'icon': '🧲', 'badge': 'MG', 'duration': 400},
+        'time_slow': {'name': 'Time Slow', 'color': (200, 100, 255), 'icon': '⏱️', 'badge': 'TS', 'duration': 300},
+        'multi_shot': {'name': 'Multi Shot', 'color': (100, 255, 100), 'icon': '🎯', 'badge': 'MS', 'duration': 350},
     }
     
     def __init__(self):
@@ -1750,6 +1842,7 @@ class PowerStar(pygame.sprite.Sprite):
         self.pulse = 0
     
     def draw_star(self):
+        self.image.fill((0, 0, 0, 0))
         center = self.size // 2
         points = []
         for i in range(5):
@@ -1765,6 +1858,18 @@ class PowerStar(pygame.sprite.Sprite):
         
         pygame.draw.polygon(self.image, self.power_data['color'], points)
         pygame.draw.polygon(self.image, WHITE, points, 2)
+
+        badge_font = pygame.font.Font(None, max(14, int(self.size * 0.5)))
+        badge_text = self.get_badge_text()
+        badge_shadow = badge_font.render(badge_text, True, (20, 20, 40))
+        badge = badge_font.render(badge_text, True, WHITE)
+        badge_shadow_rect = badge_shadow.get_rect(center=(center + 1, center + 2))
+        badge_rect = badge.get_rect(center=(center, center + 1))
+        self.image.blit(badge_shadow, badge_shadow_rect)
+        self.image.blit(badge, badge_rect)
+
+    def get_badge_text(self):
+        return self.power_data.get('badge', self.power_type[:2].upper())
     
     def update(self):
         self.rect.y += self.speed
@@ -2148,6 +2253,32 @@ class Game:
         crystal = Crystal()
         self.all_sprites.add(crystal)
         self.crystals.add(crystal)
+
+    def apply_direct_crystal_reward(self, crystal):
+        reward = crystal.crystal_data['pickup']
+        self.score += reward.get('score', 0)
+        self.coins_earned += reward.get('coins', 0)
+        apply_reward_to_player(self.player, reward)
+        self.crystals_collected += 1
+
+    def apply_shot_crystal_reward(self, crystal):
+        self.combo += 1
+        self.max_combo = max(self.max_combo, self.combo)
+        self.combo_timer = 120
+        self.crystals_collected += 1
+
+        reward = crystal.crystal_data['shot']
+        combo_bonus = self.combo * 2 + reward.get('combo_bonus', 0)
+        self.score += reward.get('score', 0) + combo_bonus
+        self.coins_earned += reward.get('coins', 0)
+        apply_reward_to_player(self.player, reward)
+
+        if self.combo >= 5:
+            self.check_achievement('combo_5')
+        if self.combo >= 10:
+            self.check_achievement('combo_10')
+        if self.combo >= 20:
+            self.check_achievement('combo_20')
 
     def spawn_asteroid(self):
         asteroid = Asteroid()
@@ -2543,25 +2674,7 @@ class Game:
         for bullet, hit_crystals in hits.items():
             for crystal in hit_crystals:
                 if crystal.hit():
-                    # УЛУЧШЕНО: Комбо система
-                    self.combo += 1
-                    self.max_combo = max(self.max_combo, self.combo)
-                    self.combo_timer = 120
-                    self.crystals_collected += 1
-                    
-                    base_score = 15
-                    combo_bonus = self.combo * 2
-                    self.score += base_score + combo_bonus
-                    self.coins_earned += 1 + (self.combo // 5)
-                    
-                    # Проверяем достижения комбо
-                    if self.combo >= 5:
-                        self.check_achievement('combo_5')
-                    if self.combo >= 10:
-                        self.check_achievement('combo_10')
-                    if self.combo >= 20:
-                        self.check_achievement('combo_20')
-                    
+                    self.apply_shot_crystal_reward(crystal)
                     self.create_particles(crystal.rect.centerx, crystal.rect.centery, crystal.color)
                     crystal.kill()
 
@@ -2683,8 +2796,7 @@ class Game:
         # Сбор кристаллов игроком
         player_hits = pygame.sprite.spritecollide(self.player, self.crystals, True, pygame.sprite.collide_circle_ratio(0.7))
         for crystal in player_hits:
-            self.score += 5
-            self.coins_earned += 1
+            self.apply_direct_crystal_reward(crystal)
             self.create_particles(crystal.rect.centerx, crystal.rect.centery, crystal.color)
         
         # Сбор звездочек способностей
