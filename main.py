@@ -72,7 +72,7 @@ CRYSTAL_TYPES = {
         'color': MINT,
         'pickup': {'score': 4, 'coins': 1, 'heal': 8},
         'shot': {'score': 10, 'coins': 1, 'heal': 0, 'combo_bonus': 0},
-        'help_lines': ['Soft green glow', 'Restores a little HP'],
+        'help_lines': ['Soft green glow', 'Small heal with light score'],
     },
     'peach': {
         'name': 'Peach Crystal',
@@ -86,7 +86,7 @@ CRYSTAL_TYPES = {
         'color': LAVENDER,
         'pickup': {'score': 7, 'coins': 1, 'heal': 4},
         'shot': {'score': 17, 'coins': 2, 'heal': 0, 'combo_bonus': 1},
-        'help_lines': ['Pale violet glow', 'A little of everything'],
+        'help_lines': ['Pale violet glow', 'Small mixed bonus'],
     },
 }
 
