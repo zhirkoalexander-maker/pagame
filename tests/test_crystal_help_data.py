@@ -145,5 +145,63 @@ class ShipTextureTests(unittest.TestCase):
         self.assertGreater(surface.get_at((24, 24)).a, 0)
 
 
+class DifficultyTuningTests(unittest.TestCase):
+    def test_non_web_base_spawn_rates_are_tighter(self):
+        game = main.Game()
+
+        self.assertEqual(game.asteroid_spawn_rate, 75)
+        self.assertEqual(game.meteor_spawn_rate, 140)
+        self.assertEqual(game.difficulty_multiplier, 1.0)
+
+    def test_wave_scaling_increases_midgame_pressure(self):
+        game = main.Game()
+        game.countdown = 0
+        game.wave_timer = 1799
+        game.wave = 2
+        game.asteroid_spawn_rate = 75
+        game.meteor_spawn_rate = 140
+        game.difficulty_multiplier = 1.0
+
+        game._update_internal()
+
+        self.assertEqual(game.wave, 3)
+        self.assertEqual(game.asteroid_spawn_rate, 69)
+        self.assertEqual(game.meteor_spawn_rate, 128)
+        self.assertEqual(game.difficulty_multiplier, 1.12)
+
+    def test_web_base_spawn_rates_are_also_tighter(self):
+        original_is_web = main.IS_WEB
+        try:
+            main.IS_WEB = True
+            game = main.Game()
+        finally:
+            main.IS_WEB = original_is_web
+
+        self.assertEqual(game.asteroid_spawn_rate, 110)
+        self.assertEqual(game.meteor_spawn_rate, 230)
+
+    def test_midgame_extra_pressure_starts_earlier(self):
+        original_random = main.random.random
+        try:
+            main.random.random = lambda: 0.8
+            game = main.Game()
+            game.countdown = 0
+            game.time_played = 839
+            game.wave = 4
+            game.asteroid_spawn_rate = 70
+            game.meteor_spawn_rate = 120
+            game.sprite_limit = 9999
+            game.all_sprites.empty()
+            game.asteroids.empty()
+            game.meteors.empty()
+
+            game._update_internal()
+
+            self.assertGreaterEqual(len(game.asteroids), 2)
+            self.assertGreaterEqual(len(game.meteors), 2)
+        finally:
+            main.random.random = original_random
+
+
 if __name__ == "__main__":
     unittest.main()

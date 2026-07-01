@@ -2219,8 +2219,8 @@ class Game:
         # Для веба реже спавним объекты
         if IS_WEB:
             self.crystal_spawn_rate = 90
-            self.asteroid_spawn_rate = 120
-            self.meteor_spawn_rate = 250
+            self.asteroid_spawn_rate = 110
+            self.meteor_spawn_rate = 230
             self.power_star_spawn_rate = 700
             self.health_pickup_spawn_rate = 1000
             self.mega_bomb_spawn_rate = 1500
@@ -2229,8 +2229,8 @@ class Game:
             self.barrel_spawn_rate = 1200
         else:
             self.crystal_spawn_rate = 60
-            self.asteroid_spawn_rate = 80
-            self.meteor_spawn_rate = 150
+            self.asteroid_spawn_rate = 75
+            self.meteor_spawn_rate = 140
             self.power_star_spawn_rate = 500
             self.health_pickup_spawn_rate = 800
             self.mega_bomb_spawn_rate = 1200
@@ -2583,14 +2583,14 @@ class Game:
             self.wave_timer = 0
             # Увеличиваем сложность
             self.crystal_spawn_rate = max(40, self.crystal_spawn_rate - 5)
-            self.asteroid_spawn_rate = max(60, self.asteroid_spawn_rate - 5)
+            self.asteroid_spawn_rate = max(58, self.asteroid_spawn_rate - 6)
             
             # НОВОЕ: Метеоры появляются чаще с каждой волной
             if self.wave >= 3:
-                self.meteor_spawn_rate = max(100, self.meteor_spawn_rate - 10)
+                self.meteor_spawn_rate = max(92, self.meteor_spawn_rate - 12)
             
             # НОВОЕ: Увеличиваем множитель сложности
-            self.difficulty_multiplier += 0.1
+            self.difficulty_multiplier += 0.12
         
         # Автоматическая стрельба — ограничение количества пуль для производительности
         if self.auto_shoot:
@@ -2611,9 +2611,9 @@ class Game:
             if not save_data.data.get('perf_mode') and len(self.all_sprites) < self.sprite_limit:
                 self.spawn_asteroid()
             # ИЗМЕНЕНО: Больше астероидов даже на ранних волнах
-            if self.wave >= 2 and random.random() > 0.3:  # было >= 3 и > 0.5
+            if self.wave >= 2 and random.random() > 0.2:
                 self.spawn_asteroid()
-            if self.wave >= 4 and random.random() > 0.5:  # НОВОЕ: Еще больше на 4+ волне
+            if self.wave >= 4 and random.random() > 0.45:
                 self.spawn_asteroid()
         
         # НОВОЕ: Спавн метеоров
@@ -2621,7 +2621,7 @@ class Game:
             if not save_data.data.get('perf_mode') and len(self.all_sprites) < self.sprite_limit:
                 self.spawn_meteor()
             # Больше метеоров на высоких волнах
-            if self.wave >= 5 and random.random() > 0.6:
+            if self.wave >= 4 and random.random() > 0.55:
                 self.spawn_meteor()
         
         # Спавн звездочек способностей
