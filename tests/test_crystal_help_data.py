@@ -69,6 +69,30 @@ class CrystalRewardTests(unittest.TestCase):
         self.assertGreaterEqual(game.coins_earned, start_coins + 1)
         self.assertEqual(game.crystals_collected, 1)
 
+    def test_yellow_is_the_best_coin_crystal(self):
+        yellow_pickup_coins = main.CRYSTAL_TYPES["yellow"]["pickup"]["coins"]
+        yellow_shot_coins = main.CRYSTAL_TYPES["yellow"]["shot"]["coins"]
+
+        for crystal_id, crystal_data in main.CRYSTAL_TYPES.items():
+            if crystal_id == "yellow":
+                continue
+            self.assertGreater(yellow_pickup_coins, crystal_data["pickup"]["coins"])
+            self.assertGreaterEqual(yellow_shot_coins, crystal_data["shot"]["coins"])
+
+    def test_blue_and_peach_keep_clear_specialties(self):
+        blue_shot_score = main.CRYSTAL_TYPES["blue"]["shot"]["score"]
+        peach_combo_bonus = main.CRYSTAL_TYPES["peach"]["shot"]["combo_bonus"]
+
+        for crystal_id, crystal_data in main.CRYSTAL_TYPES.items():
+            if crystal_id != "blue":
+                self.assertGreaterEqual(blue_shot_score, crystal_data["shot"]["score"])
+            if crystal_id != "peach":
+                self.assertGreaterEqual(peach_combo_bonus, crystal_data["shot"]["combo_bonus"])
+
+    def test_healing_crystals_stay_weaker_than_health_pickups(self):
+        self.assertLess(main.CRYSTAL_TYPES["mint"]["pickup"]["heal"], 25)
+        self.assertLess(main.CRYSTAL_TYPES["lavender"]["pickup"]["heal"], 25)
+
 
 class PowerStarClarityTests(unittest.TestCase):
     def test_double_damage_and_time_slow_have_distinct_badges(self):
