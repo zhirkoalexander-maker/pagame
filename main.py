@@ -152,6 +152,78 @@ def apply_reward_to_player(player, reward_data):
     if heal_amount > 0:
         player.health = min(player.max_health, player.health + heal_amount)
 
+
+def render_ship_surface(size, skin, active_powers=None, include_glow=False):
+    active_powers = active_powers or {}
+    glow_padding = 10 if include_glow else 0
+    surface_size = size + glow_padding * 2
+    surface = pygame.Surface((surface_size, surface_size), pygame.SRCALPHA)
+    center = surface_size // 2
+    radius = size // 2
+
+    if include_glow:
+        for i in range(3):
+            glow_alpha = 30 - i * 10
+            glow_radius = radius + 10 - i * 3
+            glow_color = (*skin['color'][:3], glow_alpha)
+            pygame.draw.circle(surface, glow_color, (center, center), glow_radius)
+
+    if 'shield' in active_powers:
+        for i in range(4):
+            shield_alpha = 80 - i * 20
+            shield_color = (100, 200, 255, shield_alpha)
+            pygame.draw.circle(surface, shield_color, (center, center), radius + 8 - i * 2, 2)
+
+    pygame.draw.circle(surface, skin['color'], (center, center), radius)
+    pygame.draw.circle(surface, (255, 255, 255, 60), (center, center), radius, max(1, size // 18))
+
+    inner_radius = max(2, size // 3)
+    for i in range(inner_radius, 0, -2):
+        ratio = i / inner_radius
+        r = int(skin['inner'][0] + (255 - skin['inner'][0]) * (1 - ratio))
+        g = int(skin['inner'][1] + (255 - skin['inner'][1]) * (1 - ratio))
+        b = int(skin['inner'][2] + (255 - skin['inner'][2]) * (1 - ratio))
+        pygame.draw.circle(surface, (r, g, b), (center, center), i)
+
+    panel_color = tuple(max(0, component - 35) for component in skin['color'][:3])
+    panel_width = max(4, size // 6)
+    panel_height = max(10, size // 3)
+    left_panel = pygame.Rect(center - radius + max(3, size // 8), center - panel_height // 2, panel_width, panel_height)
+    right_panel = pygame.Rect(center + radius - panel_width - max(3, size // 8), center - panel_height // 2, panel_width, panel_height)
+    pygame.draw.ellipse(surface, panel_color, left_panel)
+    pygame.draw.ellipse(surface, panel_color, right_panel)
+    pygame.draw.ellipse(surface, (255, 255, 255, 35), left_panel, 1)
+    pygame.draw.ellipse(surface, (255, 255, 255, 35), right_panel, 1)
+
+    spine_width = max(3, size // 10)
+    spine_height = max(12, size // 2)
+    spine_rect = pygame.Rect(center - spine_width // 2, center - spine_height // 2, spine_width, spine_height)
+    pygame.draw.rect(surface, panel_color, spine_rect, border_radius=max(2, spine_width // 2))
+
+    highlight_rect = pygame.Rect(center - radius // 2, center - radius // 2, max(8, size // 2), max(6, size // 4))
+    pygame.draw.ellipse(surface, (255, 255, 255, 95), highlight_rect)
+
+    cockpit_radius = max(3, size // 6)
+    pygame.draw.circle(surface, WHITE, (center, center), cockpit_radius)
+    pygame.draw.circle(surface, (255, 255, 200), (center - 2, center - 2), max(2, size // 10))
+
+    engine_y = center + radius - max(4, size // 10)
+    flame_colors = [(255, 210, 70), (255, 150, 0), (255, 100, 0)]
+    flame_base_width = max(6, size // 5)
+    for i, color in enumerate(flame_colors):
+        flame_height = max(4, size // 5 - i * 2)
+        flame_width = max(2, flame_base_width - i * 2)
+        flame_rect = pygame.Rect(center - flame_width // 2, engine_y, flame_width, flame_height)
+        pygame.draw.ellipse(surface, color, flame_rect)
+
+    if 'speed' in active_powers:
+        for i in range(5):
+            offset = (i + 1) * 3
+            alpha = 60 - i * 12
+            pygame.draw.circle(surface, (0, 255, 255, alpha), (center, center), radius + offset, 2)
+
+    return surface
+
 # Определение скинов с уникальными способностями
 SKINS = {
     'default': {
@@ -435,55 +507,7 @@ class Player(pygame.sprite.Sprite):
         self.active_powers = {}
 
     def create_image(self):
-        # Увеличиваем размер для свечения
-        glow_size = self.size + 20
-        self.image = pygame.Surface((glow_size, glow_size), pygame.SRCALPHA)
-        center = glow_size // 2
-        ship_center = center
-        
-        # Свечение корабля
-        for i in range(3):
-            glow_alpha = 30 - i * 10
-            glow_radius = self.size//2 + 10 - i * 3
-            glow_color = (*self.skin['color'][:3], glow_alpha)
-            pygame.draw.circle(self.image, glow_color, (ship_center, ship_center), glow_radius)
-        
-        # Эффект щита
-        if 'shield' in self.active_powers:
-            for i in range(4):
-                shield_alpha = 80 - i * 20
-                shield_color = (100, 200, 255, shield_alpha)
-                pygame.draw.circle(self.image, shield_color, (ship_center, ship_center), self.size//2 + 8 - i * 2, 2)
-        
-        # Основной корпус
-        pygame.draw.circle(self.image, self.skin['color'], (ship_center, ship_center), self.size//2)
-        
-        # Внутренний градиент
-        for i in range(self.size//3, 0, -2):
-            ratio = i / (self.size//3)
-            r = int(self.skin['inner'][0] + (255 - self.skin['inner'][0]) * (1 - ratio))
-            g = int(self.skin['inner'][1] + (255 - self.skin['inner'][1]) * (1 - ratio))
-            b = int(self.skin['inner'][2] + (255 - self.skin['inner'][2]) * (1 - ratio))
-            pygame.draw.circle(self.image, (r, g, b), (ship_center, ship_center), i)
-        
-        # Яркий центр
-        pygame.draw.circle(self.image, WHITE, (ship_center, ship_center), self.size//6)
-        pygame.draw.circle(self.image, (255, 255, 200), (ship_center - 2, ship_center - 2), self.size//10)
-        
-        # Двигатель (огонь снизу)
-        engine_y = ship_center + self.size//2 - 5
-        flame_colors = [(255, 200, 50), (255, 150, 0), (255, 100, 0)]
-        for i, color in enumerate(flame_colors):
-            flame_height = 8 - i * 2
-            pygame.draw.ellipse(self.image, color, 
-                              (ship_center - 4 + i, engine_y, 8 - i * 2, flame_height))
-        
-        # Эффект ускорения
-        if 'speed' in self.active_powers:
-            for i in range(5):
-                offset = (i + 1) * 3
-                alpha = 60 - i * 12
-                pygame.draw.circle(self.image, (0, 255, 255, alpha), (ship_center, ship_center), self.size//2 + offset, 2)
+        self.image = render_ship_surface(self.size, self.skin, self.active_powers, include_glow=True)
 
     def update(self):
         keys = pygame.key.get_pressed()
@@ -1653,10 +1677,7 @@ class Shop:
             
             # Превью корабля
             ship_size = int(50 * scale)
-            ship_surface = pygame.Surface((ship_size, ship_size), pygame.SRCALPHA)
-            pygame.draw.circle(ship_surface, skin['color'], (ship_size//2, ship_size//2), ship_size//2)
-            pygame.draw.circle(ship_surface, skin['inner'], (ship_size//2, ship_size//2), ship_size//3)
-            pygame.draw.circle(ship_surface, WHITE, (ship_size//2, ship_size//2), ship_size//6)
+            ship_surface = render_ship_surface(ship_size, skin)
             screen.blit(ship_surface, (display_rect.centerx - ship_size//2, display_rect.y + int(20 * scale)))
             
             # Название

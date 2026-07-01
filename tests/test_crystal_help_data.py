@@ -109,5 +109,17 @@ class HelpOverlayContentTests(unittest.TestCase):
             self.assertIn(crystal_name, crystal_text)
 
 
+class ShipTextureTests(unittest.TestCase):
+    def test_render_ship_surface_returns_requested_size(self):
+        surface = main.render_ship_surface(48, main.SKINS["default"])
+
+        self.assertEqual(surface.get_size(), (48, 48))
+
+    def test_render_ship_surface_draws_visible_ship_core(self):
+        surface = main.render_ship_surface(48, main.SKINS["default"])
+
+        self.assertGreater(surface.get_at((24, 24)).a, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
