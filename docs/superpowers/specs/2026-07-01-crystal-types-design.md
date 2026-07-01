@@ -10,18 +10,21 @@ Introduce typed crystals so their visual appearance maps to gameplay rewards, an
 - Preserve the current arcade flow and low-complexity spawn logic.
 - Keep the existing crystal silhouette, movement, and glow style.
 - Explain crystal types clearly inside the in-game `How to Play` screen.
+- Fix the confusing power-up behavior where `Double Damage` appears to act like `Time Slow` from the player's perspective.
 
 ## Non-Goals
 
 - No changes to crystal movement, spawn rate, collision size, or base drawing shape.
 - No inventory system or persistent crystal upgrades.
 - No new pickup UI outside the existing overlay and normal particle feedback.
+- No rebalance of existing power-up durations unless needed for clarity or correctness.
 
 ## Current State
 
 - `Crystal` currently chooses a random color only.
 - All crystals behave the same when shot or collected.
 - `How to Play` mentions crystals in general but does not explain any variants.
+- `Double Damage` and `Time Slow` are wired to different gameplay effects, but power stars are drawn as plain colored stars without a visible icon or label, which can make pickups easy to misidentify during play.
 
 ## Proposed Design
 
@@ -107,8 +110,17 @@ Expected implementation areas:
 - game reward handling for bullet-vs-crystal collisions
 - game reward handling for player crystal pickups
 - `How to Play` content block
+- `PowerStar` drawing: render a visible identifier for each power-up so `Double Damage` and `Time Slow` are distinguishable in motion
 
 The preferred code structure is a shared crystal type constant near other game configuration data so both gameplay logic and help text can reuse the same definitions.
+
+## Power-Up Clarity Fix
+
+- Keep `Double Damage` behavior as true damage amplification only.
+- Keep `Time Slow` behavior as enemy and enemy-bullet slowdown only.
+- Do not merge or blur those effects.
+- Update the power-up visual so the player can reliably tell which star they are collecting, ideally by drawing the configured icon or another strong identifier directly on the pickup.
+- Update `How to Play` copy if needed so the distinction between these two powers is explicit.
 
 ## Balancing Constraints
 
@@ -124,6 +136,9 @@ The preferred code structure is a shared crystal type constant near other game c
 - Verify direct pickup applies the intended reward and respects max health.
 - Verify shot destruction applies combo flow plus type-specific reward.
 - Verify `How to Play` includes the crystal explanation section.
+- Verify `Double Damage` still only increases bullet damage.
+- Verify `Time Slow` still only slows enemies and enemy bullets.
+- Verify power-up pickups are visually distinguishable enough that the two effects cannot be easily confused in normal play.
 
 ## Risks
 
